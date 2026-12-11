@@ -1,10 +1,10 @@
 {
-  "version": 10,
-  "notes": "Recast now looks for updates once a day instead of every four hours.",
+  "version": 11,
+  "notes": "Recast now fits any screen: nothing runs off the bottom, it opens on the monitor you are using, and Ctrl+plus or Ctrl+minus changes its size.",
   "files": {
     "recast.py": {
-      "sha256": "b67b537b405794c411e3d7946befa5ff6ec5f3c2dc22674910e2f1a5445ddc9a",
-      "size": 230345
+      "sha256": "a6b59501c2697088a20e31c6d3d728c4f95da6bff64158ef724705d14729157b",
+      "size": 249947
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "f92dc8c75e6a773c9c66b7c1075d28ed24ec84b2d3a858fbebae4db893d4354d",
-      "size": 18164
+      "sha256": "635b2a5d12ae2bfaf069d6f580b6a1778c4aaabe26bc2d21a898bbb1cc8e21c0",
+      "size": 19577
     }
   }
 }

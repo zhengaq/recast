@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 10     # a whole number that only goes up; release.json carries the same one
+VERSION = 11     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -229,6 +229,11 @@ DEFAULTS = {
     "always_on_top": True,
     # How see-through the window is: 0 (solid), 1, 2 or 3 (most see-through).
     "transparency": 0,
+    # How large the window and its text are, as a percentage of the size
+    # Windows' own display scaling gives: 85, 100, 115, 130 or 150. Ctrl+plus
+    # and Ctrl+minus in the window change it. On a screen too small for the
+    # chosen size, the largest size that fits is used.
+    "size": 100,
     # How long rewrites stay in the history, in hours. 0 keeps no history.
     "history_hours": 24,
     # How new versions arrive: "auto" installs them while Recast is not in
@@ -859,6 +864,9 @@ class StubPlatform:
     def window_rect(self, hwnd):
         return None
 
+    def work_area(self, hwnd=None):
+        return None
+
     def capture(self, grab_all):
         return "", False, None
 
@@ -944,6 +952,17 @@ if IS_WINDOWS:
     _user32.IsIconic.restype = wintypes.BOOL
     _user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     _user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+
+    class _MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    _user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    _user32.MonitorFromWindow.restype = wintypes.HANDLE
+    _user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    _user32.MonitorFromPoint.restype = wintypes.HANDLE
+    _user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MONITORINFO)]
+    _user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
     _user32.GetWindowRect.restype = wintypes.BOOL
     _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     _user32.GetWindowThreadProcessId.restype = wintypes.DWORD
@@ -1090,6 +1109,28 @@ if IS_WINDOWS:
             rect = wintypes.RECT()
             if hwnd and _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
                 return rect.left, rect.top, rect.right, rect.bottom
+            return None
+
+        def work_area(self, hwnd=None):
+            """The part of a screen that the taskbar leaves free, as left,
+            top, right, bottom: the screen the window is on, or the one the
+            mouse is on when no window is given. With several screens the
+            numbers can be negative or start past the first screen's width."""
+            try:
+                if hwnd and _user32.IsWindow(hwnd):
+                    monitor = _user32.MonitorFromWindow(hwnd, 2)     # MONITOR_DEFAULTTONEAREST
+                else:
+                    point = wintypes.POINT()
+                    _user32.GetCursorPos(ctypes.byref(point))
+                    monitor = _user32.MonitorFromPoint(point, 2)
+                info = _MONITORINFO()
+                info.cbSize = ctypes.sizeof(_MONITORINFO)
+                if monitor and _user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+                    area = info.rcWork
+                    if area.right - area.left >= 200 and area.bottom - area.top >= 200:
+                        return area.left, area.top, area.right, area.bottom
+            except (OSError, ValueError, ctypes.ArgumentError):
+                pass
             return None
 
         def _exe_name(self, hwnd) -> str:
@@ -1356,10 +1397,15 @@ class Look:
     """Fonts, images and ttk styles for one window, in both themes."""
 
     PATCH_MIDDLE = 96   # pixels of stretchable middle in each nine-patch image
+    made = 0            # ttk keeps image elements for good, so each Look names its own
 
-    def __init__(self, root: tk.Tk, scale: float):
+    def __init__(self, root: tk.Tk, scale: float, zoom: float = 1.0):
+        """scale: pixels per design unit, the display scaling times zoom.
+        zoom: the size setting, 1.0 for the size Windows' scaling gives."""
         self.root = root
         self.scale = scale
+        Look.made += 1
+        self.tag = f"look{Look.made}"
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
         self._images: list = []   # Tk drops images that nothing references
@@ -1373,10 +1419,18 @@ class Look:
         weight = "normal" if strong != ui else "bold"
         self.icon_font = next((name for name in ("Segoe Fluent Icons", "Segoe MDL2 Assets")
                                if name in families), None)
+        per_point = float(root.tk.call("tk", "scaling"))   # pixels in a point on this display
+
+        def size(points):
+            # At the usual size, leave the font to Tk as before. At another,
+            # ask in pixels (a negative size), which follows the zoom closely.
+            return points if zoom == 1.0 else -max(6, round(points * zoom * per_point))
+
         self.font = {
-            "ui": (ui, 10), "small": (ui, 9), "strong": (strong, 10, weight),
-            "brand": (strong, 11, weight), "source": (ui, 10), "result": (ui, 12),
-            "note": (ui, 10), "icon": (self.icon_font, 10) if self.icon_font else (ui, 11),
+            "ui": (ui, size(10)), "small": (ui, size(9)), "strong": (strong, size(10), weight),
+            "brand": (strong, size(11), weight), "source": (ui, size(10)), "result": (ui, size(12)),
+            "note": (ui, size(10)),
+            "icon": (self.icon_font, size(10)) if self.icon_font else (ui, size(11)),
         }
         self.icons = ({"settings": "", "close": "", "mic": "", "history": "", "pin": "", "pinned": ""} if self.icon_font
                       else {"settings": "⚙", "close": "✕", "mic": "Mic", "history": "☰", "pin": "Pin", "pinned": "Pin"})
@@ -1409,7 +1463,7 @@ class Look:
             # padding=0: by default an image element pads its content by the
             # nine-patch border, which would double every widget's padding.
             # width/height: the least the widget may shrink to, not the image size.
-            style.element_create(f"{theme}.{name}", "image", default, *states,
+            style.element_create(f"{self.tag}.{theme}.{name}", "image", default, *states,
                                  border=px(radius) + 1, padding=0, sticky="nsew",
                                  width=2 * px(radius) + 2, height=2 * px(radius) + 2)
 
@@ -1437,7 +1491,7 @@ class Look:
         width, height = px(34), px(20)
         knob = height / 2 - px(3)
         style.element_create(
-            f"{theme}.Switch", "image",
+            f"{self.tag}.{theme}.Switch", "image",
             self._image(width, height, height / 2, c["switch_off"],
                         knob=(height / 2, height / 2, knob, c["knob"])),
             ("selected", self._image(width, height, height / 2, c["accent"],
@@ -1449,6 +1503,7 @@ class Look:
         self.theme = theme
         c = PALETTES[theme]
         style, px, font = self.style, self.px, self.font
+        theme = f"{self.tag}.{theme}"       # from here on, the prefix of this Look's elements
 
         def framed(name, element):
             style.layout(name, [(f"{theme}.{element}", {"sticky": "nsew"})])
@@ -1542,6 +1597,8 @@ HISTORY_CHOICES = (("0", "Off"), ("24", "24 hours"), ("168", "7 days"))
 # of the window stays (1.0 = solid).
 TRANSPARENCY_CHOICES = (("0", "None"), ("1", "Low"), ("2", "Medium"), ("3", "High"))
 TRANSPARENCY_ALPHA = (1.0, 0.9, 0.8, 0.65)
+# The sizes on offer, in per cent of the size the display's own scaling gives.
+SIZE_CHOICES = (("85", "85%"), ("100", "100%"), ("115", "115%"), ("130", "130%"), ("150", "150%"))
 
 
 def transparency_level(cfg: dict) -> int:
@@ -1551,6 +1608,15 @@ def transparency_level(cfg: dict) -> int:
     except (TypeError, ValueError):
         return 0
     return level if 0 <= level < len(TRANSPARENCY_ALPHA) else 0
+
+
+def size_percent(cfg: dict) -> int:
+    """The configured size of the window, 70 to 200. Anything else means 100."""
+    try:
+        value = int(cfg.get("size", 100))
+    except (TypeError, ValueError):
+        return 100
+    return value if 70 <= value <= 200 else 100
 
 
 def history_path() -> Path:
@@ -2895,7 +2961,14 @@ class Updater:
 # --------------------------------------------------------------------------
 
 class Popup:
-    WIDTH = 600
+    WIDTH = 600           # of the text column, in design units (pixels at 100% scaling)
+    FULL_WIDTH = 636      # of the whole window
+    LEAST_HEIGHT = 420    # the main view with every box at its smallest
+    # Lines of text each box shows before it scrolls: the least, and the most
+    # when the screen has the room. LINES_USUAL is where the result stops
+    # unless the screen is tall enough to show more without filling it.
+    LINES = {"source": (1, 5), "result": (3, 20), "notes": (2, 9)}
+    LINES_USUAL = 12
     SOURCE_HINT = "Type a thought in any language, then press Enter"
     LISTEN_HINT = "Listening. Speak in Chinese, English or both, then press Enter. Esc cancels."
 
@@ -2951,6 +3024,13 @@ class Popup:
         self.update_checked = False   # looked once since this start
         self.handover = 0             # the version to start once this one has quit
         self.hidden_at = time.time()
+        self._hint_text, self._hinting, self._status_before = "", False, ""
+        self.status.trace_add("write", self._status_written)
+        self._showing = False         # show() is placing the window
+        self._notes_shown = (False, False, "", "")   # what _show_notes was last asked for
+        self._tidying = False
+        self._chrome_known = (None, 0)   # see _chrome
+        self.thumbs: list = []        # the slim scroll marks beside boxes that scroll
 
         self._build()
         self.apply_theme()
@@ -2959,11 +3039,17 @@ class Popup:
         self.root.after(600_000, self._tend_history)
 
     # ---- layout ----------------------------------------------------------
-    def _build(self):
+    def _new_look(self) -> Look:
+        """Fonts and images at the size this screen and the size setting call for."""
+        self.base_scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)   # the display's own scaling
+        zoom = self._zoom()
+        return Look(self.root, self.base_scale * zoom, zoom)
+
+    def _build(self, look: Look | None = None):
         root = self.root
         root.title(APP)
-        scale = max(1.0, root.winfo_fpixels("1i") / 96.0)
-        self.look = look = Look(root, scale)
+        self.look = look = look or self._new_look()
+        self.thumbs = []
         px, font = look.px, look.font
         if self.cfg.get("borderless", True):
             root.overrideredirect(True)
@@ -3010,8 +3096,6 @@ class Popup:
         close_button.grid(row=0, column=7)
         self._show_pin()
         # The icons carry no labels, so say what each does while the mouse is on it.
-        self._hint_text, self._hinting, self._status_before = "", False, ""
-        self.status.trace_add("write", self._status_written)
         for widget, words in (
                 (self.mic_button, lambda: ("Speak instead of typing  ·  Ctrl+M", "Speak  ·  Ctrl+M")),
                 (history_button, lambda: ("History  ·  Ctrl+H", "History")),
@@ -3079,6 +3163,7 @@ class Popup:
                                     padx=px(10), pady=px(2), cursor="arrow", state="disabled",
                                     font=font["ui"], spacing2=px(2), takefocus=False)
         self.history_list.pack(fill="both", expand=True)
+        self._scroll_mark(card, self.history_list, inside=True)
         foot = ttk.Frame(self.history_view, style="Window.TFrame")
         foot.grid(row=1, column=0, sticky="ew", pady=(px(10), 0))
         foot.columnconfigure(1, weight=1)
@@ -3096,6 +3181,17 @@ class Popup:
         root.bind("<Control-m>", self.toggle_listening)
         root.bind("<Control-h>", self.toggle_history)
         root.bind("<Control-t>", self.cycle_transparency)
+        for keys, step in ((("plus", "equal", "KP_Add"), 1), (("minus", "KP_Subtract"), -1),
+                           (("Key-0", "KP_0"), 0)):
+            for key in keys:
+                try:
+                    root.bind(f"<Control-{key}>", lambda e, s=step: self.step_size(s))
+                except tk.TclError:
+                    pass          # a key this keyboard layout does not have
+        root.bind_all("<MouseWheel>", self._wheel)
+        if not IS_WINDOWS:                            # where the wheel arrives as two buttons
+            root.bind_all("<Button-4>", self._wheel)
+            root.bind_all("<Button-5>", self._wheel)
         for widget, card, style in ((self.source, self.source_card, "Source"),
                                     (self.result, self.result_card, "Card")):
             widget.bind("<Tab>", self._toggle_mode)
@@ -3151,17 +3247,49 @@ class Popup:
         text = tk.Text(holder, height=1, width=1, wrap="word", bd=0, highlightthickness=0,
                        padx=0, pady=0, **options)
         text.pack(fill="both", expand=True)
+        self._scroll_mark(parent, text)
         return text
+
+    def _scroll_mark(self, card, box, inside: bool = False):
+        """A slim mark at the right edge of a box, shown only while the box
+        holds more than it shows: how much, and where the view is in it.
+        card: the box's parent. inside: draw it within the box's own padding."""
+        mark = tk.Frame(card, bd=0, highlightthickness=0, width=self.look.px(3))
+        self.thumbs.append(mark)
+        shift = -self.look.px(6) if inside else self.look.px(5)
+
+        def moved(first, last):
+            first, last = float(first), float(last)
+            if last - first >= 0.999 or not box.winfo_ismapped():
+                mark.place_forget()
+            else:
+                span = max(last - first, 0.15)
+                mark.place(in_=box, relx=1.0, x=shift, rely=min(first, 1.0 - span),
+                           relheight=span, anchor="nw")
+        box.configure(yscrollcommand=moved)
+        return mark
 
     def _build_settings(self, outer):
         px, cfg = self.look.px, self.cfg
         outer.columnconfigure(0, weight=1)
         # Two pages above the same Save and Cancel: every setting but the
         # ones for updates, and those. One page would not fit a small screen.
-        frame = self.settings_page = ttk.Frame(outer, style="Window.TFrame")
+        # Both sit in a canvas that is as tall as the page when the screen has
+        # the room, and scrolls the page when it does not.
+        canvas = self.set_canvas = tk.Canvas(outer, height=1, width=1, bd=0, highlightthickness=0,
+                                             yscrollincrement=px(24))
+        canvas.grid(row=0, column=0, sticky="nsew")
+        inner = self.set_inner = ttk.Frame(canvas, style="Window.TFrame")
+        inner.columnconfigure(0, weight=1)
+        self.set_window = canvas.create_window(0, 0, anchor="nw", window=inner)
+        self.set_scrolls = self.set_tight = False
+        canvas.bind("<Configure>", lambda e: self._settings_width())
+        inner.bind("<Configure>", lambda e: self._settings_soon())
+        self.set_mark = self._scroll_mark(outer, canvas, inside=True)
+        frame = self.settings_page = ttk.Frame(inner, style="Window.TFrame")
         frame.grid(row=0, column=0, sticky="nsew")
         frame.columnconfigure(1, weight=1)
-        self.update_page = ttk.Frame(outer, style="Window.TFrame")
+        self.update_page = ttk.Frame(inner, style="Window.TFrame")
         self.update_page.columnconfigure(1, weight=1)
         self.settings_on = "main"
         self.set_vars = {
@@ -3178,6 +3306,7 @@ class Popup:
             "history_hours": tk.StringVar(value=str(history_hours(cfg))),
             "theme": tk.StringVar(value=cfg["theme"]),
             "transparency": tk.StringVar(value=str(transparency_level(cfg))),
+            "size": tk.StringVar(value=str(size_percent(cfg))),
             "auto_insert": tk.BooleanVar(value=bool(cfg["auto_insert"])),
             "grab_all": tk.BooleanVar(value=bool(cfg["grab_whole_box_when_nothing_selected"])),
             "always_on_top": tk.BooleanVar(value=bool(cfg.get("always_on_top", True))),
@@ -3254,6 +3383,7 @@ class Popup:
         segmented("Appearance", "theme", (("system", "System"), ("light", "Light"), ("dark", "Dark")))
         segmented("Transparency", "transparency", TRANSPARENCY_CHOICES,
                   command=self._preview_transparency)
+        segmented("Size", "size", SIZE_CHOICES)
         switch("Insert as soon as the rewrite is ready, without Enter", "auto_insert")
         switch("With nothing selected, take everything in the box", "grab_all")
         switch("Keep this window on top of other windows", "always_on_top")
@@ -3312,7 +3442,67 @@ class Popup:
             row=self._set_row, column=0, columnspan=2, sticky="w", padx=(px(2), 0), pady=(px(10), 0))
         for entry in self.set_entries:
             entry.bind("<Return>", lambda e: self.save_settings())
+            entry.bind("<FocusIn>", lambda e, w=entry: self._reveal(w))
         self._settings_backend_changed()
+
+    def _settings_width(self):
+        """The page is as wide as the canvas, less a gutter for the scroll mark."""
+        gutter = self.look.px(10) if self.set_scrolls else 0
+        self.set_canvas.itemconfigure(self.set_window,
+                                      width=max(1, self.set_canvas.winfo_width() - gutter))
+
+    def _settings_soon(self):
+        """A row came or went: fit the page again once the layout has settled."""
+        if self.in_settings and not getattr(self, "_settings_pending", False):
+            self._settings_pending = True
+            self.root.after_idle(self._keep_on_screen)
+
+    def _fit_settings(self):
+        """Make Settings as tall as its page, or as tall as the screen allows:
+        then the rows sit closer together, and past that the page scrolls
+        while Save and Cancel stay where they are."""
+        self._settings_pending = False
+        px, root, canvas = self.look.px, self.root, self.set_canvas
+        root.update_idletasks()
+        left, top, right, bottom = self._room()
+        chrome = root.winfo_reqheight() - canvas.winfo_reqheight() + self._title_bar()
+        need = self.set_inner.winfo_reqheight()
+        if need + chrome > bottom - top and not self.set_tight:
+            self.set_tight = True
+            for child in self.settings_page.grid_slaves():
+                if str(child.grid_info().get("pady")) == str(px(4)):
+                    child.grid_configure(pady=px(1))
+            root.update_idletasks()
+            need = self.set_inner.winfo_reqheight()
+        height = max(px(96), min(need, bottom - top - chrome))
+        self.set_scrolls = need > height
+        if int(float(canvas["height"])) != height:
+            canvas.configure(height=height)
+        canvas.configure(scrollregion=(0, 0, 1, need))
+        self._settings_width()
+        if not self.set_scrolls:
+            canvas.yview_moveto(0)
+
+    def _reveal(self, widget):
+        """Scroll Settings so that the field the keyboard is in can be seen."""
+        canvas, edge = self.set_canvas, self.look.px(8)
+        first, last = canvas.yview()
+        whole = self.set_inner.winfo_height()
+        if last - first >= 0.999 or whole <= 1:
+            return
+        above = widget.winfo_rooty() - self.set_inner.winfo_rooty()
+        below = above + widget.winfo_height()
+        if above - edge < first * whole:
+            canvas.yview_moveto(max(0, above - edge) / whole)
+        elif below + edge > last * whole:
+            canvas.yview_moveto((below + edge - (last - first) * whole) / whole)
+
+    def _wheel(self, event):
+        """The mouse wheel scrolls Settings when the page is taller than its room."""
+        if not self.in_settings or not self.set_scrolls:
+            return
+        up = event.num == 4 or (event.num != 5 and getattr(event, "delta", 0) > 0)
+        self.set_canvas.yview_scroll(-2 if up else 2, "units")
 
     def _settings_backend_changed(self):
         """Show only the fields the chosen backend uses."""
@@ -3465,6 +3655,9 @@ class Popup:
         self.outer.configure(background=c["bg"], highlightbackground=c["border"],
                              highlightcolor=c["border"])
         self.progress.configure(background=c["bg"])
+        self.set_canvas.configure(background=c["bg"])
+        for mark in self.thumbs:
+            mark.configure(background=c["faint"])
         text_options = dict(insertbackground=c["accent"], selectbackground=c["accent_soft"],
                             selectforeground=c["text"], inactiveselectbackground=c["accent_soft"])
         self.source.configure(background=c["surface"], foreground=c["muted"], **text_options)
@@ -3502,19 +3695,47 @@ class Popup:
         self.outer.configure(highlightthickness=0 if self._dwm_rounded else 1)
 
     # ---- showing and hiding ----------------------------------------------
+    def _screen_window(self):
+        """The window whose screen counts: Recast's own while it is open, and
+        the one the text came from while it is being opened."""
+        if self.visible and not self._showing:
+            return self._own_hwnd()
+        return self.target
+
+    def _room(self):
+        """Where the window may be, as left, top, right, bottom: the screen
+        it belongs on, without the taskbar and a small margin."""
+        root = self.root
+        area = self.plat.work_area(self._screen_window()) or (
+            0, 0, root.winfo_screenwidth(), root.winfo_screenheight() - round(48 * self.base_scale))
+        edge = round(8 * self.base_scale)
+        return area[0] + edge, area[1] + edge, area[2] - edge, area[3] - edge
+
+    def _zoom(self) -> float:
+        """The size setting as a factor, held to what the screen has room
+        for: a window wider or taller than the screen helps nobody."""
+        left, top, right, bottom = self._room()
+        fits = min((right - left) / (self.FULL_WIDTH * self.base_scale),
+                   (bottom - top) / (self.LEAST_HEIGHT * self.base_scale))
+        return round(max(0.6, min(size_percent(self.cfg) / 100, fits)), 2)
+
+    def _title_bar(self) -> int:
+        """The height of the window's title bar: 0 for the usual frameless window."""
+        placed = re.search(r"\+(-?\d+)\+(-?\d+)$", self.root.geometry()) if self.visible else None
+        return max(0, self.root.winfo_rooty() - int(placed.group(2))) if placed else 0
+
     def _place(self):
         self.root.update_idletasks()
         width, height = self.root.winfo_reqwidth(), self.root.winfo_reqheight()
-        screen_w, screen_h = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        left, top, right, bottom = self._room()
         rect = self.plat.window_rect(self.target) if self.target else None
         if rect:
-            left, top, right, bottom = rect
-            x = left + (right - left - width) // 2
-            y = top + (bottom - top) // 3 - height // 3
+            x = rect[0] + (rect[2] - rect[0] - width) // 2
+            y = rect[1] + (rect[3] - rect[1]) // 3 - height // 3
         else:
-            x, y = (screen_w - width) // 2, (screen_h - height) // 3
-        x = max(8, min(x, screen_w - width - 8))
-        y = max(8, min(y, screen_h - height - 48))
+            x, y = left + (right - left - width) // 2, top + (bottom - top - height) // 3
+        x = max(left, min(x, right - width))
+        y = max(top, min(y, bottom - height))
         self.root.geometry(f"+{x}+{y}")
 
     def _own_hwnd(self):
@@ -3530,27 +3751,101 @@ class Popup:
         dx, dy = getattr(self, "_drag", (0, 0))
         self.root.geometry(f"+{event.x_root - dx}+{event.y_root - dy}")
 
-    def _keep_on_screen(self):
-        """Settings and History make the window taller: keep its bottom edge
-        (Save, Cancel) above the taskbar, and tighten Settings on a short screen."""
-        if not self.visible:
-            return
-        px, root = self.look.px, self.root
-        root.update_idletasks()
-        room = root.winfo_screenheight() - px(56)
-        if self.in_settings and root.winfo_reqheight() > room - px(8):
-            for child in self.settings_page.grid_slaves():
-                if str(child.grid_info().get("pady")) == str(px(4)):
-                    child.grid_configure(pady=px(1))
+    def _keep_on_screen(self, sideways: bool = False, needs: int | None = None):
+        """The window grows with what it shows: keep its bottom edge (Insert,
+        Save) above the taskbar by moving it up, after making Settings or
+        History no taller than the screen. sideways: mind the right edge too.
+        needs: the height the window is about to have, if the caller knows."""
+        root = self.root
+        if self.in_settings:
+            self._fit_settings()
+        elif self.in_history:
+            self._fit_history()
+        if not self.visible or self._showing:
+            return                      # show() places the window itself
+        if needs is None or self.in_settings or self.in_history:
             root.update_idletasks()
+            needs = root.winfo_reqheight()
         placed = re.search(r"\+(-?\d+)\+(-?\d+)$", root.geometry())
         if not placed:
             return
         x, y = int(placed.group(1)), int(placed.group(2))       # the frame's corner
+        left, top, right, bottom = self._room()
         title_bar = max(0, root.winfo_rooty() - y)                # 0 without a frame
-        top = max(px(8), room - root.winfo_reqheight() - title_bar)
-        if y > top:
-            root.geometry(f"+{x}+{top}")
+        highest = max(top, bottom - needs - title_bar)
+        furthest = max(left, right - root.winfo_reqwidth()) if sideways else x
+        if y > highest or x > furthest:
+            root.geometry(f"+{min(x, furthest)}+{min(y, highest)}")
+
+    def _fit_history(self):
+        """The list shows 18 lines, or as many as the screen has room for."""
+        box, root = self.history_list, self.root
+        root.update_idletasks()
+        left, top, right, bottom = self._room()
+        line = tkfont.Font(root=root, font=box["font"]).metrics("linespace")
+        lines = int(box["height"])
+        chrome = root.winfo_reqheight() - lines * line + self._title_bar()
+        wanted = max(4, min(18, (bottom - top - chrome) // line))
+        if wanted != lines:
+            box.configure(height=wanted)
+
+    # ---- size ---------------------------------------------------------------
+    def step_size(self, step: int):
+        """Ctrl+plus, Ctrl+minus, Ctrl+0: the next size up or down, or the usual one."""
+        if self.in_settings or self.in_history:
+            return "break"
+        sizes = [int(value) for value, _ in SIZE_CHOICES]
+        now = size_percent(self.cfg)
+        wanted = (100 if step == 0 else
+                  next((v for v in sizes if v > now), now) if step > 0 else
+                  next((v for v in reversed(sizes) if v < now), now))
+        if wanted != now:
+            self.cfg["size"] = wanted
+            save_config(self.cfg)
+            self.set_vars["size"].set(str(wanted))
+            self._resize_if_needed()
+        shown = round(self.look.scale / self.base_scale * 100)
+        self.status.set(f"Size: {wanted}%" if shown == wanted else
+                        f"Size: {shown}%, as large as fits")
+        return "break"
+
+    def _resize_if_needed(self):
+        """Build the window again if the size it should have is not the one it has."""
+        if abs(self._zoom() * self.base_scale - self.look.scale) > 0.004:
+            self._rebuild()
+
+    def _rebuild(self):
+        """Build everything in the window again at another size, and put
+        back what it was showing. A rewrite on its way keeps arriving."""
+        self.stop_listening(cancel=True)
+        if self.in_settings or self.in_history:
+            self.status.set("")          # the rebuilt window opens on the main view
+        self.in_settings = self.in_history = False
+        try:
+            focus = self.root.focus_get()
+        except (KeyError, tk.TclError):      # the keyboard is in something Tk made itself
+            focus = None
+        kept = {name: (self._get(box), box.index("insert")) for name, box in
+                (("source", self.source), ("result", self.result), ("notes", self.notes))}
+        hint, status, notes_shown = self.result_hint["text"], self.status.get(), self._notes_shown
+        in_result = focus is self.result
+        look = self._new_look()      # the slow part, done while the old window still shows
+        self.outer.destroy()
+        self._build(look)
+        self.colors = {}
+        self.apply_theme()
+        for name, (text, cursor) in kept.items():
+            box = getattr(self, name)
+            self._set(box, text)
+            box.mark_set("insert", cursor)
+        self.result_hint.configure(text=hint)
+        self._show_notes(*notes_shown)
+        self.status.set(status)
+        self._apply_alpha()
+        self._tidy()
+        if self.visible:
+            (self.result if in_result else self.source).focus_set()
+            self._keep_on_screen(sideways=True)
 
     def _alpha(self) -> float:
         """How solid the window is, from the transparency setting."""
@@ -3592,8 +3887,13 @@ class Popup:
 
     def show(self):
         self.apply_theme()   # follows the system theme if it changed
-        self._tidy()
-        self._place()
+        self._showing = True  # from here the screen that counts is the target's
+        try:
+            self._resize_if_needed()
+            self._tidy()
+            self._place()
+        finally:
+            self._showing = False
         try:
             self.root.attributes("-alpha", 0.0)
         except tk.TclError:
@@ -3761,18 +4061,79 @@ class Popup:
         widget.configure(state=state)
         self._tidy()
 
-    def _fit(self, widget, low: int, high: int):
-        """Make a text box exactly as tall as its text, between low and high lines."""
+    def _measure(self, widget):
+        """How many pixels a box's text needs, how many one line takes, and
+        how many of those are the gap between two lines."""
         try:
             pixels = int(self.root.tk.call(widget._w, "count", "-update", "-ypixels", "1.0", "end"))
-            line = (tkfont.Font(root=self.root, font=widget["font"]).metrics("linespace")
-                    + int(float(widget["spacing2"])))
+            gap = int(float(widget["spacing2"]))
+            line = tkfont.Font(root=self.root, font=widget["font"]).metrics("linespace") + gap
         except (tk.TclError, ValueError, TypeError):
-            return
-        height = max(low * line, min(high * line, pixels))
-        holder = widget.master
-        if int(holder["height"]) != height:
-            holder.configure(height=height)
+            return None
+        return pixels, max(1, line), gap
+
+    def _fit_boxes(self):
+        """Make each text box as tall as its text, within its least and most
+        lines, and the three together no taller than the screen has room
+        for. A box that holds more than it shows scrolls. Returns the height
+        the window now needs, or None when the main view is not the one shown."""
+        boxes = (("source", self.source), ("result", self.result), ("notes", self.notes))
+        line, gap, height = {}, {}, {}
+        for name, widget in boxes:
+            measured = self._measure(widget)
+            if not measured:
+                return None
+            pixels, line[name], gap[name] = measured
+            low, high = self.LINES[name]
+            # A box that cuts its text ends under a line, not in the gap that
+            # shows the top of the next one.
+            height[name] = max(low * line[name],
+                               pixels if pixels <= high * line[name] else high * line[name] - gap[name])
+        needs = None
+        if self.in_settings or self.in_history or not self.main.winfo_manager():
+            height["result"] = min(height["result"], self.LINES_USUAL * line["result"] - gap["result"])
+        else:
+            shown = [name for name, _ in boxes if name != "notes" or self.note_card.winfo_manager()]
+            left, top, right, bottom = self._room()
+            room = bottom - top - self._title_bar()
+            chrome = self._chrome(shown)
+            # What gives way, in order, when not everything fits. First the
+            # result goes back to its usual most, unless the window would
+            # still take under four fifths of the screen. On a short screen
+            # the draft and the notes shrink before the result does.
+            for share, floors in ((0.8, (("result", self.LINES_USUAL),)),
+                                  (1.0, (("source", 2), ("notes", 4))),
+                                  (1.0, (("result", 6),)),
+                                  (1.0, (("notes", 2), ("source", 1))),
+                                  (1.0, (("result", 3),))):
+                budget = int(room * share) - chrome
+                trimmed = True
+                while trimmed and sum(height[name] for name in shown) > budget:
+                    trimmed = False
+                    for name, floor in floors:
+                        least = max(floor, self.LINES[name][0]) * line[name] - gap[name]
+                        if (name in shown and height[name] > least
+                                and sum(height[n] for n in shown) > budget):
+                            fewer = -(-height[name] // line[name]) - 1      # one line less
+                            height[name] = max(least, fewer * line[name] - gap[name])
+                            trimmed = True
+            needs = chrome + sum(height[name] for name in shown)
+        for name, widget in boxes:
+            holder = widget.master
+            if int(holder["height"]) != height[name]:
+                holder.configure(height=height[name])
+        return needs
+
+    def _chrome(self, shown) -> int:
+        """The height of everything in the main view but the text boxes:
+        header, margins, buttons. It only changes when a part comes or goes,
+        so while a rewrite streams in it is measured once, not per word."""
+        key = (self.look.tag, tuple(shown), bool(self.note_button.winfo_manager()))
+        if not (self.busy and self._chrome_known[0] == key):
+            self.root.update_idletasks()
+            self._chrome_known = (key, self.root.winfo_reqheight() - sum(
+                int(getattr(self, name).master["height"]) for name in shown))
+        return self._chrome_known[1]
 
     def _tidy_soon(self, _event=None):
         if not getattr(self, "_tidy_pending", False):
@@ -3782,9 +4143,14 @@ class Popup:
     def _tidy(self):
         """Fit the text boxes and show hints in the empty ones."""
         self._tidy_pending = False
-        self._fit(self.source, 1, 5)
-        self._fit(self.result, 3, 12)
-        self._fit(self.notes, 2, 9)
+        if self._tidying:        # measuring lets pending work run, this included
+            return
+        self._tidying = True
+        try:
+            needs = self._fit_boxes()
+        finally:
+            self._tidying = False
+        self._keep_on_screen(needs=needs)
         for widget, hint in ((self.source, self.source_hint), (self.result, self.result_hint)):
             if widget.compare("end-1c", "==", "1.0") and hint["text"]:
                 hint.place(x=0, y=0)
@@ -3793,6 +4159,7 @@ class Popup:
 
     def _show_notes(self, visible: bool, error: bool = False, action: str = "", title: str = ""):
         self.note_action = action if visible else ""
+        self._notes_shown = (visible, error, action, title)
         if visible:
             title = title or {"sign_in": "Sign in needed", "install": "Claude Code needed",
                               "voice_setup": "Voice input"}.get(
@@ -4599,6 +4966,7 @@ class Popup:
             self.status.set("")
             if self.visible:
                 self.source.focus_set()
+            self._tidy()
         return "break"
 
     def _fill_history(self):
@@ -4698,6 +5066,7 @@ class Popup:
             values["voice_model"].set(voice_model_name(cfg))
             values["history_hours"].set(str(history_hours(cfg)))
             values["transparency"].set(str(transparency_level(cfg)))
+            values["size"].set(str(size_percent(cfg)))
             model = str(cfg.get("model") or DEFAULTS["model"])
             known = model in dict(MODEL_CHOICES)
             values["model"].set(model if known else "other")
@@ -4721,6 +5090,8 @@ class Popup:
             self._apply_alpha()        # a level only tried out in Settings is dropped
             if self.visible:
                 self.source.focus_set()
+            self._resize_if_needed()   # a new size from Settings starts here
+            self._tidy()
 
     def open_settings(self):
         if not self.in_settings:
@@ -4770,6 +5141,7 @@ class Popup:
             history_hours=int(values["history_hours"].get() or 0),
             theme=values["theme"].get(),
             transparency=int(values["transparency"].get() or 0),
+            size=int(values["size"].get() or 100),
             auto_insert=values["auto_insert"].get(),
             grab_whole_box_when_nothing_selected=values["grab_all"].get(),
             always_on_top=values["always_on_top"].get(),

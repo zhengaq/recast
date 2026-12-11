@@ -50,7 +50,7 @@ read GX GY GW GH < <(geo); echo "before: top $GY, height $GH"
 xdotool mousemove $((GX+GW-60)) $((GY+27)) click 1; sleep 1.5      # the gear
 read GX GY GW GH < <(geo); echo "settings: top $GY, height $GH, bottom $((GY+GH)) of 800"
 python3 -c "
-import json;d=json.load(open('$E/state.json'));assert d['in_settings'], d['status'];assert $GY+$GH <= 800-48, ($GY, $GH);print('ok: Settings open and fully on screen')"
+import json;d=json.load(open('$E/state.json'));assert d['in_settings'], d['status'];assert $GY+$GH <= 800-8, ($GY, $GH);print('ok: Settings open and fully on screen')"   # Wine has no taskbar: all of the screen is free, less the margin
 shot 6-settings
 xdotool key Escape; sleep 1; xdotool key Escape; sleep 1
 grep -i "error\|traceback" $E/state.json.log | head

@@ -49,6 +49,7 @@ API usage is billed to a Claude Console account, separately from a claude.ai pla
 | **Ctrl+H** | History: your rewrites from the last 24 hours (see "History" below) |
 | **Pin button** | Top of the window: choose whether Recast stays on top of other windows (see "Staying on top" below) |
 | **Ctrl+T** | Transparency: steps through none, low, medium and high (see "Transparency" below) |
+| **Ctrl+plus**, **Ctrl+minus** | Size: makes the window and its text larger or smaller. **Ctrl+0** goes back to the usual size (see "Size and screens" below) |
 | **Esc** | Close and leave your text alone |
 
 If you selected text, only the selection is rewritten. With nothing selected, Recast takes everything in the box your cursor is in. You can edit the English before pressing Enter. If you press the hotkey with nothing to capture, type your thought in the popup instead; Enter then pastes the result where your cursor was.
@@ -66,6 +67,14 @@ With the pin off, Recast can end up behind another window, and it has no taskbar
 Recast can be see-through, so you can read what is behind it. There are four levels: none (solid, the default), low, medium and high. Press **Ctrl+T** in the window to step through them, or pick one under the gear, where each level shows as soon as you click it and **Save** keeps it. Recast remembers the level.
 
 The whole window fades, text included, so the higher levels are harder to read over a busy background. The dark appearance stays more readable than the light one.
+
+### Size and screens
+
+Recast fits itself to the screen it opens on. It opens on the monitor you are working on, at the size Windows' own display scaling gives, and it never grows past the edge of the screen or under the taskbar. On a screen with room, a long rewrite shows up to 20 lines. On a small screen your draft and the notes give way first so the rewrite keeps its room, and Settings scrolls with the mouse wheel while **Save** stays in view. A box that holds more than it shows has a slim mark at its right edge, and scrolls with the wheel or the arrow keys.
+
+If you would like everything larger or smaller on one PC, press **Ctrl+plus** or **Ctrl+minus** in the window, or pick a **Size** under the gear: 85%, 100% (the default), 115%, 130% or 150%. Each PC remembers its own size. A size too large for the screen is held to the largest that fits.
+
+On a second monitor that uses a different scaling than your main one, Windows stretches the window, so the text can look slightly soft there.
 
 ## Voice input
 
@@ -144,7 +153,7 @@ From a terminal in this folder, `"Start Recast.bat" --status` says whether Recas
 
 ## Settings
 
-The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency and whether the window stays on top. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
+The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency, size and whether the window stays on top. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
 
 Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings folder**). Restart Recast after editing it by hand.
 
@@ -158,6 +167,7 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 - `grab_whole_box_when_nothing_selected`: turn off to only ever rewrite a selection.
 - `restore_clipboard`: puts your previous clipboard text back after each use.
 - `transparency`: `0` (solid, default), `1`, `2` or `3` (most see-through). Same as **Transparency** under the gear and Ctrl+T.
+- `size`: `100` (default) is the size Windows' display scaling gives; `85`, `115`, `130` and `150` are the other choices under the gear, and any whole number from 70 to 200 works here. Same as **Size** under the gear and Ctrl+plus / Ctrl+minus.
 - `always_on_top`: `true` (default) keeps the window above other windows; `false` lets them cover it. Same as the pin button.
 - `updates`: `auto` (default), `ask` or `off`. `update_token`: the read-only GitHub token. Both are on the Updates page under the gear.
 - `borderless`: set to `false` for a normal Windows title bar if the popup ever fails to take keyboard focus.
