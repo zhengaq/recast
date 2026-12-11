@@ -1,0 +1,42 @@
+{
+  "1": {
+    "light": "Could you review this code with a focus on error handling? You can ignore everything else for now, but if you spot any obvious bugs, let me know about those too.",
+    "deep": "I'd like a review of this code focused on its error handling; please set everything else aside for now. If you come across any obvious bugs along the way, point those out as well."
+  },
+  "2": {
+    "light": "Could we move tomorrow's meeting to the afternoon? I have a deadline in the morning, but anytime after three works for me.",
+    "deep": "Can we move tomorrow's meeting to the afternoon? I have a deadline in the morning, so anytime after 3 would work for me."
+  },
+  "3": {
+    "light": "Should I write tests before refactoring this function, or just go ahead and change it? It's over 300 lines and badly needs breaking up, but there are no tests, so I'm worried a refactor will break something elsewhere. Or is there a safer approach altogether?",
+    "deep": "I want to refactor a function that has grown to over 300 lines, without breaking anything else in the process. The catch is that it has no tests, so I'd have no way of knowing whether a change breaks something elsewhere.\n\nI'm weighing two options: write tests first and then refactor, or refactor it directly. I'm also open to a safer approach if there is one. Which would you recommend?"
+  },
+  "4": {
+    "light": "Should we switch to Postgres or just stay on sqlite? Our data is small right now but may grow. On the other hand, I'm not familiar with running Postgres, and we deploy on a small VPS.",
+    "deep": "I'm trying to decide whether we should move to Postgres or keep using sqlite, and I want a choice that fits both where we are now and where we might be going.\n\nThe data is small today but may grow. Against that, I don't have experience operating Postgres, and we deploy on a small VPS. Given those constraints, which makes more sense for us?"
+  },
+  "5": {
+    "light": "Please write an email to my landlord saying the heating has been broken for three days and nobody answered when I called earlier, and that I'd like it fixed within this week. The tone should be polite but firm.",
+    "deep": "I need an email to my landlord that gets my broken heating fixed this week. The heating has been out for three days, and when I called earlier, nobody picked up. The tone should be polite but firm."
+  },
+  "6": {
+    "light": "Is the OOM I'm hitting a sign that I need to process the data in batches, or could something else be causing it? I tried the approach you suggested last time: step one ran fine, but step two ran out of memory halfway through. The machine has 16G of RAM and the data is about 8G.",
+    "deep": "I'm trying to get the second step of the approach you suggested last time to run to completion. Step one worked fine, but step two hit an OOM about halfway through. The machine has 16G of memory and the data is roughly 8G.\n\nMy guess is that I need to process it in batches, but I'm not sure whether that's the real issue or whether something else is causing it."
+  },
+  "7": {
+    "light": "Change only the internal implementation and leave the API interface alone. It has to stay backward compatible, and the old config files must still work.",
+    "deep": "Please keep the API interface exactly as it is and change only the internal implementation. Everything has to stay backward compatible, including the old config files, which must continue to work."
+  },
+  "8": {
+    "light": "Please summarize the main contribution of this paper, then list its limitations, and finally tell me what takeaways it has for our project. Please answer in Chinese.",
+    "deep": "I want to understand this paper and what it means for our project. First summarize its main contribution, then list its limitations, and finally tell me what ideas or lessons it offers for our project. Please answer in Chinese."
+  },
+  "9": {
+    "light": "How should I write about reproducibility for LLM-generated data in a way that's honest but doesn't make our method look unreliable? I'm writing a methods description, and one section covers how we use an LLM to generate data, so reviewers will probably ask about reproducibility. My plan right now is to record the prompt, model version and temperature, and to fix the seed, but I've heard that even with a fixed seed the output isn't guaranteed to be the same. How is this usually handled?",
+    "deep": "I'm writing a methods description, and I want the section on how we use an LLM to generate data to address reproducibility in a way that's honest without making our method look unreliable. Reviewers are likely to raise the question.\n\nMy current plan is to record the prompt, model version and temperature, and to fix the seed. However, I've heard that even with a fixed seed the output isn't guaranteed to be identical, so I'm not sure how to present this. How is this situation usually written up so that it's candid about the limitation without undermining confidence in the approach?"
+  },
+  "10": {
+    "light": "I'd like something that automatically organizes my todos each week. Right now, every Monday I manually copy whatever I didn't finish the previous week onto a new page, which is annoying, and I often forget. Ideally it would connect to my calendar, but it shouldn't be too complicated, because I don't want to have to maintain it.",
+    "deep": "I want my weekly todo list to take care of itself, so that whatever I didn't finish last week carries over without me having to do it. Right now I copy the unfinished items by hand onto a new page every Monday, which is tedious, and I often forget.\n\nIdeally it would connect to my calendar, but I'd rather keep it simple: I don't want something I have to maintain."
+  }
+}

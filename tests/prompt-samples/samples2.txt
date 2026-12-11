@@ -1,0 +1,10 @@
+[1] 我想让你帮我 review 一下这段代码，主要是看 error handling，其他的先不用管，另外如果有明显的 bug 也告诉我
+[2] 明天的 meeting 能不能改到下午，我上午有个 deadline，三点以后都可以
+[3] 这个 function 我想重构一下，现在太长了有 300 多行，但是我怕改了之后 break 掉别的地方，因为没有 test。你觉得是先写 test 还是直接改，或者有没有更 safe 的办法
+[4] I am thinking whether we should use Postgres or just keep sqlite, the data is not big now but maybe will grow, and I am not familiar with Postgres operation, also deploy is on a small VPS
+[5] 帮我写一封邮件给房东，说暖气坏了三天了，之前打电话没人接，希望这周内能修好，语气礼貌但是要 firm
+[6] 上次你给的方案我试了，第一步没问题，第二步跑到一半 OOM 了，机器是 16G 内存，数据大概 8G，是不是要分 batch，还是说有别的原因
+[7] 不要改 API 的 interface，只改内部实现，然后保持 backward compatible，旧的 config 文件还要能用
+[8] 先帮我 summarize 一下这篇 paper 的 main contribution，然后列出它的 limitation，最后说说对我们项目有什么启发。回答用中文
+[9] 我在写一份方法说明，里面有一部分是讲我们怎么用 LLM 生成数据的，审稿人可能会问可复现性的问题。我现在的想法是把 prompt、model version、temperature 都记下来，然后 seed 也固定，但是我听说就算固定 seed 输出也不一定一样。所以我想问问这种情况一般怎么写比较 honest 又不会显得我们的方法不靠谱
+[10] 我想做一个每周自动整理我 todo 的东西，现在是每周一手动把上周没做完的 copy 到新的一页，很烦，而且经常忘。最好能跟 calendar 连起来，但是不要太复杂，我不想维护

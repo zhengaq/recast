@@ -1,0 +1,3 @@
+# Installed copies check every file against the SHA-256 in release.json, so
+# git must hand the bytes on exactly as committed (the .bat files are CRLF).
+* -text

@@ -1,0 +1,8 @@
+[1] 帮我看看为什么 export button 在 Safari 上没反应，Chrome 是好的，我怀疑是那个 blob download 的问题但是不确定
+[2] The .bat techinically work but functionally suboptimal: it didn't allow me to authenticate, it is stick to sonnet model (not allowing me to switch to say, opus5.5), and its doing mostly word-by-word translation, not restatement, restructure, etc. Please test it out before sending the next version back to me
+[3] 我想做一个每周自动整理我 todo 的东西，现在是每周一手动把上周没做完的 copy 到新的一页，很烦，而且经常忘。最好能跟 calendar 连起来，但是不要太复杂，我不想维护
+[4] 这个 PR 先别 merge，我还没想好 naming，另外 test 那边有个 flaky 的我今晚看一下
+[5] so basically 我们的 pipeline 现在每次跑都要 40 分钟，大部分时间都花在 preprocessing 上，我觉得可以 cache 一下，但是 cache invalidation 怎么搞我没想清楚，你有什么建议吗，不要给我太 general 的回答
+[6] 这个为什么报错
+[7] 我在写一份方法说明，里面有一部分是讲我们怎么用 LLM 生成数据的，审稿人可能会问可复现性的问题。我现在的想法是把 prompt、model version、temperature 都记下来，然后 seed 也固定，但是我听说就算固定 seed 输出也不一定一样。所以我想问问这种情况一般怎么写比较 honest 又不会显得我们的方法不靠谱
+[8] I very want to make this function more fast, now it cost too many time when the data is big, can you help me look look which part is slow

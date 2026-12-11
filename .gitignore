@@ -1,0 +1,4 @@
+__pycache__/
+updates/
+*.pyc
+self-check.tmp

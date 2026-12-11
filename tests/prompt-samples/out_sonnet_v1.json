@@ -1,0 +1,34 @@
+{
+"1": {
+"light": "Can you help me figure out why the export button does nothing in Safari? It works fine in Chrome. I suspect it's the blob download, but I'm not sure.",
+"deep": "The export button does nothing when I click it in Safari, but it works fine in Chrome. I suspect the blob download is the cause, though I'm not certain. Can you help me figure out why it fails in Safari?"
+},
+"2": {
+"light": "The .bat technically works, but it's functionally suboptimal: it didn't let me authenticate, it's stuck on the Sonnet model (I can't switch to, say, Opus 5.5), and it's mostly doing word-by-word translation rather than restatement, restructuring, etc. Please test it before sending the next version back to me.",
+"deep": "The .bat technically works, but it falls short in practice. I couldn't authenticate with it, it's locked to the Sonnet model so I can't switch to something like Opus 5.5, and it mostly translates word by word instead of restating or restructuring what I write. Please address these problems and test the result yourself before sending me the next version."
+},
+"3": {
+"light": "I want to build something that automatically tidies up my to-do list every week. Right now, every Monday I manually copy whatever I didn't finish last week onto a new page. It's annoying, and I often forget. Ideally it would connect to my calendar, but nothing too complicated, since I don't want to have to maintain it.",
+"deep": "I'd like something that automatically carries over my to-do list each week. Right now, every Monday I manually copy last week's unfinished items onto a new page, which is annoying, and I often forget to do it.\n\nIdeally it would connect to my calendar, but I don't want anything too complicated, because I don't want to have to maintain it."
+},
+"4": {
+"light": "Please don't merge this PR yet. I haven't settled on the naming, and there's a flaky test I'll look at tonight.",
+"deep": "Please hold off on merging this PR. I haven't settled on the naming yet, and there's a flaky test that I plan to look at tonight."
+},
+"5": {
+"light": "So basically, our pipeline takes 40 minutes every time it runs, and most of that time goes to preprocessing. I think we could cache it, but I haven't figured out how to handle cache invalidation. Do you have any suggestions? Please don't give me anything too general.",
+"deep": "Our pipeline takes 40 minutes every run, and most of that time is spent in preprocessing. I think caching it could help, but I haven't worked out how to handle cache invalidation. Do you have any suggestions? I'd like specific advice rather than a general overview."
+},
+"6": {
+"light": "Why is this throwing an error?",
+"deep": "Why is this throwing an error?"
+},
+"7": {
+"light": "I'm writing a methods description, and one section covers how we use an LLM to generate data. Reviewers may ask about reproducibility. My plan is to record the prompt, model version, and temperature, and also fix the seed, but I've heard that even with a fixed seed the output isn't necessarily identical. How should this kind of situation usually be written up so that it's honest without making our method look unreliable?",
+"deep": "I'm writing a methods description, and one section covers how we use an LLM to generate data. Reviewers may well ask about reproducibility. My plan is to record the prompt, model version, and temperature, and to fix the seed, but I've heard that outputs can still differ even with a fixed seed.\n\nHow is a situation like this usually written up? I want the write-up to be honest without making our method seem unreliable."
+},
+"8": {
+"light": "I really want to make this function faster. It takes too long when the data is big. Can you help me look at which part is slow?",
+"deep": "I want to make this function faster. It takes too long when the data is large, and I'd like to find out which part is slow. Can you help me look into it?"
+}
+}
