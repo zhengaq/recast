@@ -200,7 +200,7 @@ def run_steps():
         assert f"Version {NOW + 1} is out: {NOTES}" in p.update_var.get(), p.update_var.get()
         assert p.update_button.cget("text") == "Install now"
         shot("u4-ask-first-available")
-        # The token stops working later (expired): one bubble, not one every few hours.
+        # The token stops working later (expired): one bubble, not one at every check.
         p.toggle_settings()
         p.hide()
         p.cfg["update_token"] = "wrong-token"

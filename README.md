@@ -110,7 +110,7 @@ The same token can go on all your PCs. If you would rather be able to cut off on
 
 ### What happens then
 
-- Recast looks for a new version when it starts and every four hours while it runs.
+- Recast looks for a new version when it starts, and once a day after that if it keeps running.
 - **Automatic** (the default): a new version is downloaded, checked, and installed once the Recast window has been closed for a moment, never in the middle of a rewrite. Recast restarts itself in the background and its tray icon says "Recast updated to version N" with a line about what changed.
 - **Ask first**: the tray icon says a new version is out and nothing is downloaded. Install it from the tray menu (**Install version N and restart**) or from the gear, **Updates**, **Install now**.
 - **Off**: Recast never looks by itself. **Check now** on the Updates page still looks once.

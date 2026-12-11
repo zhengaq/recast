@@ -1,10 +1,10 @@
 {
-  "version": 9,
-  "notes": "Recast now keeps itself up to date: gear, Updates.",
+  "version": 10,
+  "notes": "Recast now looks for updates once a day instead of every four hours.",
   "files": {
     "recast.py": {
-      "sha256": "046c90a301065de74fea819fd6e94ae80552928b8a919c99866d1372b23c1d8a",
-      "size": 230340
+      "sha256": "b67b537b405794c411e3d7946befa5ff6ec5f3c2dc22674910e2f1a5445ddc9a",
+      "size": 230345
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "c10ac07a77716779639d07dfab2b8c1ce1570189ec74d20f7c0fefdc80289c17",
-      "size": 18152
+      "sha256": "f92dc8c75e6a773c9c66b7c1075d28ed24ec84b2d3a858fbebae4db893d4354d",
+      "size": 18164
     }
   }
 }

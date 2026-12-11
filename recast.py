@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 9      # a whole number that only goes up; release.json carries the same one
+VERSION = 10     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -2538,7 +2538,7 @@ def make_tray(on_event, describe):
 UPDATE_REPO = "zhengaq/recast"
 UPDATE_BRANCH = "main"
 UPDATE_HOST = "https://api.github.com"
-UPDATE_EVERY = 4 * 3600           # seconds between checks while Recast runs
+UPDATE_EVERY = 24 * 3600          # seconds between checks while Recast runs
 UPDATE_START_WAIT = 60            # seconds a new version gets to come up
 UPDATE_QUIET = 20                 # seconds the window must have been closed
 UPDATE_FILE_BYTES = 4_000_000
@@ -4341,7 +4341,7 @@ class Popup:
 
     def _update_tick(self):
         """Twice a minute: install a downloaded version once Recast is not in
-        use, and look for a new one at start-up and every few hours."""
+        use, and look for a new one at start-up and once a day after that."""
         if self.handover:
             return
         if self.update_ready:
@@ -4390,7 +4390,7 @@ class Popup:
                              + "Right-click this icon to install it.")
         if what == "error" and found.get("kind") == "token":
             if not asked and not state.get("token_warned"):
-                state["token_warned"] = True        # said once, not every few hours
+                state["token_warned"] = True        # said once, not at every check
                 save_update_state(state)
                 self.tray.notify(f"{APP} cannot check for updates", found["message"])
         elif what != "error" and state.pop("token_warned", None):
