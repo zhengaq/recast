@@ -108,7 +108,7 @@ History lives in one file on this PC, `%APPDATA%\Recast\history.json`, as plain 
 
 ## Updates
 
-From version 9 on, Recast keeps itself up to date, so a new version no longer means downloading and unpacking a zip on every PC. All your PCs follow one place: the private repository `github.com/zhengaq/recast`. Whatever is released there, each PC installs by itself.
+From version 9 on, Recast keeps itself up to date, so a new version no longer means downloading and unpacking a zip on every PC. All your PCs follow one place: the repository `github.com/zhengaq/recast`. Whatever is released there, each PC installs by itself.
 
 ### Set it up (once per PC)
 
@@ -128,7 +128,7 @@ The Updates page also shows which version this PC runs and what the last check f
 
 ### What it trusts and what it sends
 
-- Updates come from one address only, `api.github.com`, for the repository named above. Anyone who can push to that repository can change what your PCs run: that is your GitHub account, and Claude when you ask it to release a version from the Gimmick project. Protect the account with two-factor sign-in.
+- Updates come from one address only, `api.github.com`, for the repository named above. Anyone who can push to that repository can change what your PCs run: that is your GitHub account, and Claude when you ask it to release a version. Protect the account with two-factor sign-in.
 - A check sends the token and nothing else: no draft, no history, no name for the PC. GitHub sees the PC's internet address, as any website does.
 - The token can only read that one repository. It is stored in plain text in `config.json`, like an API key. If a PC is lost, delete the token on GitHub (Settings, Developer settings, Fine-grained tokens) and paste a new one on the others.
 - Before anything is replaced, every downloaded file must match the SHA-256 checksum listed in the release, and the new `recast.py` is started once to prove this PC's Python can load it. Only plain files next to `recast.py` can be written (`.py`, `.bat`, `.md`, `.txt`), never anything outside this folder.
@@ -182,3 +182,7 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 - While it runs, Recast keeps a one-line note of its own process number in `%APPDATA%\Recast\recast.pid`, so that **Stop Recast.bat** can end the right process. It is removed on quit.
 - Recast notes what its last update check found in `%APPDATA%\Recast\update.json`.
 - If something breaks, details are written to `%APPDATA%\Recast\error.log`.
+
+## License
+
+MIT. See `LICENSE`.
