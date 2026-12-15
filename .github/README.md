@@ -2,58 +2,66 @@
 
 **Think in any mix of Chinese and English. Send clean English.**
 
-Recast is a Windows hotkey tool. Type a rough thought in whatever app you are in and press a hotkey, or hold a hotkey and say it. Claude's rewrite replaces it in the same box.
+## The thought arrives before the English does
+
+I think in Chinese and English at once, and I write for work in English. A thought shows up half in one language and half in the other, and it is clear to me long before it is clear on the page. This is what one looks like as I type it:
+
+> 这个 function 我想重构一下，现在太长了有 300 多行，但是我怕改了之后 break 掉别的地方，因为没有 test。你觉得是先写 test 还是直接改，或者有没有更 safe 的办法
+
+Turning that into a message I can send used to mean stopping, translating myself, and reordering the sentences so the question came first. By then I had lost the thread of what I was doing. Pasting it into a chat window to tidy up was no better, because it took me out of the app I was working in.
+
+## So the rewrite happens in the box you are typing in
+
+Recast is a small Windows tool that waits for a hotkey. I type the thought wherever I am, in an email, a chat box or an editor, and press **Ctrl+Alt+Space**. I call this one Restate. Claude's rewrite appears in a preview, and Enter puts it where the rough version was:
+
+> Should I write tests before refactoring this function, or just go ahead and change it? It's over 300 lines and badly needs breaking up, but there are no tests, so I'm worried a refactor will break something elsewhere. Or is there a safer approach altogether?
+
+The question moved to the front, and every point I made is still there. Recast did not answer the question or add points of its own. That rewrite was not tidied for this page. It is real output from the tool's prompt tests.
 
 ```mermaid
 flowchart LR
-    A["Rough thought<br/>typed or spoken<br/>Chinese, English or mixed"] --> B(["Hotkey<br/>Ctrl+Alt+Space to rewrite<br/>Ctrl+Alt+D to speak"])
+    A["Rough thought<br/>typed or spoken<br/>Chinese, English or mixed"] --> B(["Hotkey"])
     B --> C["Claude rewrites it"]
     C --> D["Preview<br/>edit, retry or accept"]
     D --> E["Clean English replaces<br/>the original, in place"]
 ```
 
-## One thought, two rewrites
+## Sometimes the thought needs more than tidying
 
-What you type, in whatever mix comes naturally:
-
-> 这个 function 我想重构一下，现在太长了有 300 多行，但是我怕改了之后 break 掉别的地方，因为没有 test。你觉得是先写 test 还是直接改，或者有没有更 safe 的办法
-
-**Restate** (Ctrl+Alt+Space) says what you meant, with the question first:
-
-> Should I write tests before refactoring this function, or just go ahead and change it? It's over 300 lines and badly needs breaking up, but there are no tests, so I'm worried a refactor will break something elsewhere. Or is there a safer approach altogether?
-
-<details>
-<summary><b>Reframe</b> (Ctrl+Alt+Shift+Space) rebuilds the same thought as a request around your goal</summary>
+Restate cleans up what I said. A second hotkey, **Ctrl+Alt+Shift+Space**, is Reframe. It turns the same rough thought into a clear request built around the goal, which is what I need when I am asking a person or a model to do something:
 
 > I want to refactor a function that has grown to over 300 lines, without breaking anything else in the process. The catch is that it has no tests, so I'd have no way of knowing whether a change breaks something elsewhere.
 >
 > I'm weighing two options: write tests first and then refactor, or refactor it directly. I'm also open to a safer approach if there is one. Which would you recommend?
 
-</details>
+## And sometimes typing is the slow part
 
-The input and both rewrites are real output from the tool's prompt tests.
+Then I hold **Ctrl+Alt+D** and say the thought, switching languages mid-sentence as I would in conversation. Recast transcribes what I said and rewrites it like typed text.
 
-## What it does
+## The rules I set for it
 
-| Claim | How |
-|---|---|
-| **Works where you already type** | A global hotkey captures the selection or the whole box, and Enter pastes the rewrite back. No copy and paste between windows. |
-| **Your voice stays on your PC** | Hold Ctrl+Alt+D and talk. Transcription runs locally; the recording is never saved or uploaded. Only the transcript goes to Claude. |
-| **No API key needed** | Rewrites run through Claude Code on your own Claude plan. An API key is optional, for speed. |
-| **One file, no extra Python packages** | A single Python file with no third-party Python dependencies by default. The start script offers to install Python if the PC has none. Voice input is an optional download. |
-| **Updates itself, safely** | Each release is checked against SHA-256 checksums and test-started before it replaces anything. If the new version fails to come up, the old one is restored. |
-| **Tested on 17 screen sizes** | Automated tests run the Windows code under Wine, a Windows compatibility layer for Linux, and check that nothing leaves the screen from 1024x768 to 4K. |
+If a tool is going to sit on my PCs and touch what I write, there are a few rules it has to follow.
 
-## Get started
+**I see the rewrite before anyone else does.** It opens as a preview. I can edit it, ask for another try, or press Esc and leave my text exactly as it was.
+
+**My audio never leaves the PC.** Speech is transcribed locally. The recording is held in memory, never written to disk and never uploaded. Only the transcript goes to Claude, the same as typed text.
+
+**It stays small.** The whole tool is one Python file with no third-party packages by default, and voice input is an optional download. It runs on a Claude plan through Claude Code, or on an API key.
+
+**A bad update should not leave me without the tool.** Recast updates itself. Each release is checked against SHA-256 checksums and test-started before it replaces anything. If the new version fails to come up, the old one is put back.
+
+**It has to stay on the screen.** Automated tests run the Windows code under Wine, which runs Windows programs on Linux, across 17 screen setups from 1024x768 to 4K, and fail if any view runs off the edge.
+
+## Try it
 
 You need Windows and either a Claude plan, used through Claude Code, or an API key.
 
 1. [Download this repository](https://github.com/zhengaq/recast/archive/refs/heads/main.zip) and unzip it somewhere permanent.
 2. Double-click **Start Recast.bat**.
-3. Press **Ctrl+Alt+Space** in any text box.
+3. Type a thought in a text box and press **Ctrl+Alt+Space**.
 
-The full guide, with every hotkey and setting, is in the [user manual](https://github.com/zhengaq/recast/blob/main/README.md).
+Every hotkey and setting is in the [user manual](https://github.com/zhengaq/recast/blob/main/README.md).
 
 ## About
 
-Version 11. Designed and directed by Anqing Zheng; code written with Claude Code. MIT licensed.
+Version 11. Designed and directed by Anqing Zheng. The code was written with Claude Code. MIT licensed.
