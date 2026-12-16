@@ -1,4 +1,4 @@
-<p align="center"><img src="../assets/logo.svg" width="96" height="96" alt="Recast logo: a wavy line above a straight one"></p>
+<p align="center"><img src="/assets/logo.svg" width="96" height="96" alt="Recast logo: a wavy line above a straight one"></p>
 
 # Recast
 
