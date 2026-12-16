@@ -1,10 +1,16 @@
 # Recast
 
-**For the thought that arrives in two languages and has to leave in one.**
+**An agent can work for hours on what you typed in ten seconds.**
 
-A Windows hotkey that turns a rough thought in mixed Chinese and English into clean English, right where you are typing.
+Recast is a Windows hotkey that rewrites a rough thought, in any mix of Chinese and English, into clean English before you send it, right where you are typing.
 
-## The thought arrives before the English does
+## The longer the run, the more the first message matters
+
+An agent can now work for a long time on one instruction. METR [measured](https://metr.org/blog/2025-03-19-measuring-ai-ability-to-complete-long-tasks/) the length of task that frontier models can complete half the time, counted in human working time, and found it had been doubling about every seven months. The whole run starts from the message I typed.
+
+A more capable agent does not make that message matter less. It can retry, check its own work and gather context, but it cannot recover a goal I never stated. It also tends not to ask. When [researchers](https://arxiv.org/abs/2502.13069) gave coding agents underspecified versions of real software tasks, most models went ahead without asking for the missing detail and struggled to tell a well-specified task from an underspecified one. Letting them put questions to the user improved results by up to 74 percent. So an unclear ask is not caught. It is carried through the whole run.
+
+## My first messages arrive in two languages
 
 I think in Chinese and English at once, and I write for work in English. A thought shows up half in one language and half in the other, and it is clear to me long before it is clear on the page. This is what one looks like as I type it:
 
@@ -12,11 +18,7 @@ I think in Chinese and English at once, and I write for work in English. A thoug
 
 Turning that into a message I can send used to mean stopping, translating myself, and reordering the sentences so the question came first. By then I had lost the thread of what I was doing. Pasting it into a chat window to tidy up was no better, because it took me out of the app I was working in.
 
-## The first message shapes everything after it
-
-More and more of what I write goes to a model, and often to an agent that will work on it for many steps. Each step builds on the one before, and the first one is mine. A good harness can retry, check its own work and gather context, but it cannot recover a goal I never stated, and it can easily miss a constraint I buried at the end. An unclear ask is carried through the whole run.
-
-The mixed-language draft adds a second cost. Switching languages mid-thought is how I think fastest, and I do not want to stop. But the switching becomes work for whoever reads it. Studies that compare English-only prompts with mixed-language versions of the same task report lower scores on the mixed version, in [comprehension](https://arxiv.org/abs/2506.14012) and in [code generation](https://arxiv.org/abs/2505.05063). The drops are often modest, and they vary by model and by language pair. Chinese and English are my pair, and the problem is not specific to them.
+Sending it as it is costs something too. Switching languages mid-thought is how I think fastest, and I do not want to stop. But the switching becomes work for whoever reads it. Studies that compare English-only prompts with mixed-language versions of the same task report lower scores on the mixed version, in [comprehension](https://arxiv.org/abs/2506.14012) and in [code generation](https://arxiv.org/abs/2505.05063). The drops are often modest, and they vary by model and by language pair. Chinese and English are my pair, and the problem is not specific to them.
 
 So Recast splits the work. I keep thinking in the form that is cheapest for me, and the reader, a person or a model, gets one language with the ask first. I have not measured how much Recast changes what comes back. Cleaner input is my reason for building it, not a result I can show.
 
