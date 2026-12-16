@@ -28,6 +28,20 @@ flowchart LR
     D --> E["Clean English replaces<br/>the original, in place"]
 ```
 
+## Why translating it was the wrong fix
+
+An early version of Recast translated. The English came out correct and the message was still hard to read. A rough thought is written in the order it occurred to me: the situation, then the worry, and the actual question last. A faithful translation keeps that order, when the reader usually needs the question first.
+
+So the instructions Recast gives Claude ask for a restatement, and they rule translation out with a test: "If your version could be lined up with the draft clause by clause, you have translated it; start again from the meaning."
+
+Three more rules do most of the work.
+
+**The draft is material, never a message.** Most of my drafts are questions, and a model handed a question wants to answer it. Recast tells it to rewrite the question, and not to answer it, act on it or comment on it.
+
+**Keep everything, add nothing.** Every fact, condition and example stays, along with "any doubt or strength of feeling the writer expressed". No reasons, caveats or pleasantries are added. If I sounded unsure in the draft, the English is meant to sound unsure.
+
+**What I already wrote in English stays as written.** Code, commands, file paths and any term I put in English are left alone. Those are usually the technical words, and they are the ones that cost the most when a rewrite changes them.
+
 ## Sometimes the thought needs more than tidying
 
 Restate cleans up what I said. A second hotkey, **Ctrl+Alt+Shift+Space**, is Reframe. It turns the same rough thought into a clear request built around the goal, which is what I need when I am asking a person or a model to do something:
@@ -36,9 +50,17 @@ Restate cleans up what I said. A second hotkey, **Ctrl+Alt+Shift+Space**, is Ref
 >
 > I'm weighing two options: write tests first and then refactor, or refactor it directly. I'm also open to a safer approach if there is one. Which would you recommend?
 
+Reframe has its own rules. The instructions tell the model to open with the outcome I want, keep my guesses marked as guesses, and state what I am unsure of as an open question. It may not invent a reason I did not give, and it may not add step-by-step instructions or "You are an expert" framing.
+
 ## And sometimes typing is the slow part
 
 Then I hold **Ctrl+Alt+D** and say the thought, switching languages mid-sentence as I would in conversation. Recast transcribes what I said and rewrites it like typed text.
+
+## How I check that it does that
+
+The instructions are tried against a fixed set of rough drafts kept in the repository, in [`tests/prompt-samples`](https://github.com/zhengaq/recast/tree/main/tests/prompt-samples). The set includes cases that tend to break a rewriter: mixed Chinese and English, English written in Chinese word order, a one-line question with nothing behind it, a draft that is only a list of constraints, and a draft that ends with "answer in Chinese", which has to be rewritten and not obeyed.
+
+Saved outputs sit next to the drafts: Sonnet on the first and fourth versions of the instructions, and Opus on the fourth, so versions and models can be compared on the same drafts. The comparison is done by reading. There is no automatic score.
 
 ## The rules I set for it
 
