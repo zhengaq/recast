@@ -36,6 +36,8 @@ The version being replaced starts the new one and watches it, so two things are 
 
 Also keep `--self-check <file>` writing `Recast <version>` to that file and exiting with 0, and keep `release.json` in the shape `read_manifest` accepts. Only top-level `.py`, `.bat`, `.md` and `.txt` files can be shipped; add a new one to `SHIPPED` in `tools/release.py`.
 
+The logo is `assets/logo.svg` (`logo-mark.svg` is the same without the tile). The tray icon is that drawing again in code, `icon_pixels` in `recast.py`, because Recast has no SVG reader: change the two together. `assets/` is not shipped to PCs.
+
 Files are served byte for byte (`.gitattributes` turns off line-ending conversion). The `.bat` files use CRLF.
 
 ## Tests

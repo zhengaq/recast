@@ -138,7 +138,7 @@ The Updates page also shows which version this PC runs and what the last check f
 
 ## Is it running?
 
-While Recast runs, its icon (a small indigo square with two lines) sits in the notification area at the right end of the taskbar. Windows tucks new icons under the **^** arrow; drag it onto the taskbar to keep it in view. No icon means Recast is not running.
+While Recast runs, its icon (a small indigo square with a wavy line above a straight one) sits in the notification area at the right end of the taskbar. Windows tucks new icons under the **^** arrow; drag it onto the taskbar to keep it in view. No icon means Recast is not running.
 
 - **Hover** shows the state: running, hotkeys paused, or a hotkey taken by another app. The icon turns gray while paused.
 - **Click** opens the Recast window. So does double-clicking **Start Recast.bat** again: a second copy never starts.

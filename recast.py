@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 11     # a whole number that only goes up; release.json carries the same one
+VERSION = 12     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -2120,10 +2120,27 @@ def make_recorder():
 
 def icon_pixels(size: int, color: str = "#5856d6") -> bytes:
     """The Recast mark as RGBA pixels, top row first: a rounded square with
-    a short faint line (the draft) above a longer bright one (the rewrite)."""
+    a faint wavy line (the thought as typed) above a bright straight one
+    (the rewrite). It is the drawing in assets/logo.svg, which is 64 units
+    wide, so the numbers below are in those units."""
     red, green, blue = _rgb(color)
-    radius = size * 0.24
-    half = size / 2
+    unit = size / 64
+    radius, half = 14.5 * unit, size / 2
+    # The wave: one and a half periods, as a run of short straight pieces.
+    left, right, wave_y, swing, wave_r = 17.5 * unit, 46.5 * unit, 24.5 * unit, 5 * unit, 3.4 * unit
+    pieces = 24
+    wave = [(left + (right - left) * k / pieces,
+             wave_y - swing * math.sin(3 * math.pi * k / pieces)) for k in range(pieces + 1)]
+
+    def in_wave(x, y):
+        if not (left - wave_r <= x <= right + wave_r and abs(y - wave_y) <= swing + wave_r):
+            return False
+        for (ax, ay), (bx, by) in zip(wave, wave[1:]):
+            dx, dy = bx - ax, by - ay
+            along = min(max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0), 1)
+            if math.hypot(x - ax - along * dx, y - ay - along * dy) <= wave_r:
+                return True
+        return False
 
     def in_capsule(x, y, x0, x1, cy, thick):
         r = thick / 2
@@ -2142,15 +2159,15 @@ def icon_pixels(size: int, color: str = "#5856d6") -> bytes:
                     if math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius > 0:
                         continue
                     cover += 1
-                    if in_capsule(x, y, size * 0.24, size * 0.58, size * 0.37, size * 0.13):
+                    if in_wave(x, y):
                         top += 1
-                    elif in_capsule(x, y, size * 0.24, size * 0.76, size * 0.63, size * 0.13):
+                    elif in_capsule(x, y, 13.8 * unit, 50.2 * unit, 43.5 * unit, 7.4 * unit):
                         bottom += 1
             total = steps * steps
             if not cover:
                 out += b"\x00\x00\x00\x00"
                 continue
-            white = (0.55 * top + bottom) / cover
+            white = (0.6 * top + bottom) / cover
             out += bytes((round(red + (255 - red) * white), round(green + (255 - green) * white),
                           round(blue + (255 - blue) * white), round(255 * cover / total)))
     return bytes(out)

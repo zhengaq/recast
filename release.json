@@ -1,10 +1,10 @@
 {
-  "version": 11,
-  "notes": "Recast now fits any screen: nothing runs off the bottom, it opens on the monitor you are using, and Ctrl+plus or Ctrl+minus changes its size.",
+  "version": 12,
+  "notes": "The tray icon is now Recast's new logo: a wavy line above a straight one. Nothing else changed.",
   "files": {
     "recast.py": {
-      "sha256": "a6b59501c2697088a20e31c6d3d728c4f95da6bff64158ef724705d14729157b",
-      "size": 249947
+      "sha256": "56e36a4bcd41d9fa781db438d31b8c80b506fcf3ee34f9937485c624ae974fa8",
+      "size": 250818
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "1fbd6bc54d796a6fc67b0ca7dabdc9acd1bbce6d4349375370aa20a9edba9131",
-      "size": 19577
+      "sha256": "dd7c40e96752df6616d1f0c1fe3daa3bcbbb6139a903fdbe1022cd78f3523c81",
+      "size": 19600
     }
   }
 }
