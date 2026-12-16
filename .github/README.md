@@ -12,6 +12,14 @@ I think in Chinese and English at once, and I write for work in English. A thoug
 
 Turning that into a message I can send used to mean stopping, translating myself, and reordering the sentences so the question came first. By then I had lost the thread of what I was doing. Pasting it into a chat window to tidy up was no better, because it took me out of the app I was working in.
 
+## The first message shapes everything after it
+
+More and more of what I write goes to a model, and often to an agent that will work on it for many steps. Each step builds on the one before, and the first one is mine. A good harness can retry, check its own work and gather context, but it cannot recover a goal I never stated, and it can easily miss a constraint I buried at the end. An unclear ask is carried through the whole run.
+
+The mixed-language draft adds a second cost. Switching languages mid-thought is how I think fastest, and I do not want to stop. But the switching becomes work for whoever reads it. Studies that compare English-only prompts with mixed-language versions of the same task report lower scores on the mixed version, in [comprehension](https://arxiv.org/abs/2506.14012) and in [code generation](https://arxiv.org/abs/2505.05063). The drops are often modest, and they vary by model and by language pair. Chinese and English are my pair, and the problem is not specific to them.
+
+So Recast splits the work. I keep thinking in the form that is cheapest for me, and the reader, a person or a model, gets one language with the ask first. I have not measured how much Recast changes what comes back. Cleaner input is my reason for building it, not a result I can show.
+
 ## So the rewrite happens in the box you are typing in
 
 Recast is a small Windows tool that waits for a hotkey. I type the thought wherever I am, in an email, a chat box or an editor, and press **Ctrl+Alt+Space**. I call this one Restate. Claude's rewrite appears in a preview, and Enter puts it where the rough version was:
