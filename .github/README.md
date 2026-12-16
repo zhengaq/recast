@@ -1,6 +1,8 @@
 # Recast
 
-**Think in any mix of Chinese and English. Send clean English.**
+**For the thought that arrives in two languages and has to leave in one.**
+
+A Windows hotkey that turns a rough thought in mixed Chinese and English into clean English, right where you are typing.
 
 ## The thought arrives before the English does
 
