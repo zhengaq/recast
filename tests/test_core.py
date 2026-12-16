@@ -184,3 +184,21 @@ assert recast.when_text(_time.time()) == _time.strftime("%H:%M")
 assert recast.when_text(_time.time() - 86400).startswith("Yesterday ")
 assert recast.one_line("a\n b   c", 10) == "a b c" and recast.one_line("x" * 30, 10) == "x" * 9 + "…"
 print("history ok")
+
+# ---- the tray mark (the logo, drawn in code) -------------------------------
+for size in (16, 20, 24, 32, 48):
+    pixels = recast.icon_pixels(size)
+    assert len(pixels) == size * size * 4
+
+    def at(x, y, pixels=pixels, size=size):     # x and y on the logo's 64-unit grid
+        i = (int(y * size / 64) * size + int(x * size / 64)) * 4
+        return tuple(pixels[i:i + 4])
+    assert at(0.5, 0.5)[3] == 0 and at(63.5, 63.5)[3] == 0, "the corners are rounded off"
+    assert at(32, 55) == (0x58, 0x56, 0xd6, 255), "plain tile below the lines"
+    line, crest, trough = at(32, 43.5), at(22.3, 20), at(32, 29)
+    assert min(line[:3]) > 215, ("the straight line is bright", size, line)
+    for wave in (crest, trough):                # the wave is there, and fainter than the line
+        assert wave[2] > 0xd6 and wave[0] > 0x58 + 40 and wave[0] < line[0], (size, wave, line)
+    assert at(22.3, 29)[:3] == (0x58, 0x56, 0xd6) or size < 24, "no wave under a crest"
+assert recast.icon_pixels(16, "#8a8a96") != recast.icon_pixels(16), "paused is another colour"
+print("tray mark ok")
