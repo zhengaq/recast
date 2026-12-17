@@ -46,6 +46,6 @@ All in `tests/`. They need Linux with `python3-tk`, `xvfb`, `openbox`, `xdotool`
 
 - Updates: `test_update.py <repo> <scratch>` (the updater against `fake_github.py`), `update_ui.py <repo> <scratch> <shots> [light|dark]` (the Updates page in Settings, ends with a real install), `update_linux.sh <repo> good|crash|hang|ask|fresh` and `update_wine.sh <repo> good|crash|hang|ask|fresh` (a whole update with real processes, including the roll back). Run them one at a time: they find their processes by name.
 - Screens: `fit_linux.sh <repo> [shots]` runs `fit_screens.py` on 17 screens (1024x768 to 4K, 100% to 225% scaling) and fails if any view leaves the screen; `fit_wine.sh <repo>` checks the same on the Windows path, with the work area Windows reports. Run it after any change to the layout, to Settings rows or to fonts.
-- Everything else: `test_core.py`, `test_claude_code.py`, `test_wsl.py`, `test_voice.py`, `ui_linux.py`, and the `*_wine.sh` scripts for the Windows path (hotkeys, tray, pin, transparency, voice, the start script).
+- Everything else: `test_core.py`, `test_claude_code.py`, `test_wsl.py`, `test_voice.py`, `ui_linux.py`, and the `*_wine.sh` scripts for the Windows path (hotkeys, tray, pin, transparency, voice, auto copy in `copy_wine.sh`, the start script).
 
 Recast itself only runs on Windows; never on WSL or in a container.
