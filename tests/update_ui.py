@@ -129,7 +129,7 @@ def run_steps():
             root.after(50, then)
 
     def step1():
-        # A PC where updates were never set up: Settings says so and asks nothing of GitHub.
+        # A fresh PC: updates ask first, need no token, and nothing was checked yet.
         root.update()
         p.open_settings(); root.update()
         assert p.settings_on == "main" and p.page_button.cget("text") == "Updates"
@@ -139,15 +139,22 @@ def run_steps():
         p.page_button.invoke(); root.update()
         assert p.settings_on == "updates" and p.page_button.cget("text") == "All settings"
         assert p.update_page.winfo_ismapped() and not p.settings_page.winfo_ismapped()
-        assert f"This is version {NOW}" in p.update_var.get() and "not set up" in p.update_var.get(), p.update_var.get()
+        assert p.update_var.get() == f"This is version {NOW}. Not checked yet.", p.update_var.get()
         assert p.update_button.cget("text") == "Check now"
-        assert p.set_vars["updates"].get() == "auto" and p.set_vars["update_token"].get() == ""
+        assert p.set_vars["updates"].get() == "ask" and p.set_vars["update_token"].get() == ""
+        assert not p.update_checked, "the first look comes ten seconds after start-up"
+        shot("u1-not-checked-yet")
+        # Check now works with no token at all.
         p.update_button.invoke(); root.update()
-        assert "Paste the update token first" in p.set_message.get() and not p.updater.working
-        p._update_tick(); root.update()
-        assert not p.updater.working and not p.update_checked, "no token: must not look"
-        shot("u1-not-set-up")
+        assert p.updater.working and p.set_message.get() == "", p.set_message.get()
+        settled(step1b)
+
+    def step1b():
+        assert f"This is version {NOW}, the latest. Checked" in p.update_var.get(), p.update_var.get()
+        assert "token" not in p.update_var.get() and not Bubbles.said
+        shot("u1b-checked-without-token")
         # A mistyped token: Save keeps Settings open and says what GitHub answered.
+        # The repository is public, so the check itself still goes through.
         p.set_vars["update_token"].set("wrong-token")
         p.page_button.invoke(); root.update()      # back on the main page when Save is pressed
         p.save_settings(); root.update()
@@ -158,7 +165,9 @@ def run_steps():
 
     def step2():
         assert p.in_settings and "did not accept the token" in p.set_message.get(), p.set_message.get()
-        assert "refused the update token" in p.update_var.get(), p.update_var.get()
+        assert "Recast checks without it" in p.set_message.get(), p.set_message.get()
+        assert f"version {NOW}, the latest" in p.update_var.get() \
+            and "did not accept the update token" in p.update_var.get(), p.update_var.get()
         assert not Bubbles.said, "an answer shown in Settings needs no bubble"
         shot("u2-token-refused")
         # The right token, with nothing newer out.
@@ -200,10 +209,21 @@ def run_steps():
         assert f"Version {NOW + 1} is out: {NOTES}" in p.update_var.get(), p.update_var.get()
         assert p.update_button.cget("text") == "Install now"
         shot("u4-ask-first-available")
-        # The token stops working later (expired): one bubble, not one at every check.
+        # The token stops working later (expired). With a public repository the
+        # check goes on without it, and no bubble is needed.
         p.toggle_settings()
         p.hide()
         p.cfg["update_token"] = "wrong-token"
+        p.updater.state["checked_at"] = 0
+        p._update_tick()
+        settled(step5b)
+
+    def step5b():
+        assert len(Bubbles.said) == 1, Bubbles.said
+        assert p.update_available and p.updater.state.get("token_refused") is True
+        # Only where the repository cannot be read without one does a token that
+        # stopped working stop the updates: one bubble, not one at every check.
+        (RELEASE / "mode.txt").write_text("private")
         p.updater.state["checked_at"] = 0
         p._update_tick()
         settled(step6)
@@ -217,6 +237,7 @@ def run_steps():
 
     def step7():
         assert len(Bubbles.said) == 2, Bubbles.said
+        (RELEASE / "mode.txt").write_text("ok")
         # Automatic, with the window open: it is downloaded and waits for the window to close.
         p.cfg["update_token"] = "good-token"
         p.cfg["updates"] = "auto"

@@ -99,6 +99,30 @@ assert len(kept) <= 3 and all(n.startswith("system-") and n.endswith(".txt") for
 print("files kept inside the stand-in WSL:", len(kept))
 assert not [f for f in os.listdir("/tmp") if f.startswith("tmp") and f.endswith(".txt")]
 
+# The folder for the instructions is in /tmp, which every user of that Linux
+# shares. A link or a folder that someone else put there first is refused.
+import shutil
+SHARED, VICTIM = "/tmp/fakewsl/tmp", "/tmp/fakewsl/victim"
+mine = f"{SHARED}/recast-{os.getuid()}"
+def shared_tmp():
+    shutil.rmtree(SHARED, ignore_errors=True); shutil.rmtree(VICTIM, ignore_errors=True)
+    os.makedirs(SHARED); os.makedirs(VICTIM); os.chmod(VICTIM, 0o755)
+recast.WSL_COMMAND, os.environ["TMPDIR"] = ["bash", "-s"], SHARED
+shared_tmp()
+assert run(cfg) and os.stat(mine).st_mode & 0o777 == 0o700 and os.listdir(mine)
+shared_tmp(); os.symlink(VICTIM, mine)
+try: run(cfg); raise AssertionError("a link was followed")
+except recast.RecastError as e: assert "could not use its folder" in str(e), e
+assert not os.listdir(VICTIM) and os.stat(VICTIM).st_mode & 0o777 == 0o755
+if os.getuid() == 0:        # only root can hand a folder to another user
+    shared_tmp(); os.makedirs(mine); os.chown(mine, 65534, 65534); os.chmod(mine, 0o777)
+    try: run(cfg); raise AssertionError("someone else's folder was used")
+    except recast.RecastError as e: assert "could not use its folder" in str(e), e
+    assert not os.listdir(mine)
+del os.environ["TMPDIR"]
+recast.WSL_COMMAND = ["wsl.exe", "-e", "bash", "-l", "-s"]
+print("shared /tmp: own folder used, a planted link or folder refused")
+
 # ---- 3. account and sign-in inside the stand-in WSL ----------------------------
 AUTH = "/tmp/wslhome/.fake_claude_auth.json"
 def signed(flag): json.dump({"loggedIn": flag, "email": "tester@example.com", "subscriptionType": "pro"}, open(AUTH, "w"))

@@ -108,33 +108,35 @@ History lives in one file on this PC, `%APPDATA%\Recast\history.json`, as plain 
 
 ## Updates
 
-From version 9 on, Recast keeps itself up to date, so a new version no longer means downloading and unpacking a zip on every PC. All your PCs follow one place: the repository `github.com/zhengaq/recast`. Whatever is released there, each PC installs by itself.
+Recast keeps itself up to date from one place: its own repository, `github.com/zhengaq/recast`. There is nothing to set up, and no account or token is needed.
 
-### Set it up (once per PC)
+### What happens
 
-1. Make a read-only token for the repository, once. Open [this prefilled page](https://github.com/settings/personal-access-tokens/new?name=Recast+updates&description=Lets+Recast+read+its+own+repository+to+update+itself&contents=read&expires_in=none) on GitHub. Under **Repository access** choose **Only select repositories** and pick `recast`. Under **Permissions**, **Contents** should already say **Read-only**; nothing else is needed. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
-2. On each PC, open Recast, click the gear, then **Updates**. Paste the token into **Update token** and click **Save**. Recast asks GitHub straight away and tells you whether the token works.
-
-The same token can go on all your PCs. If you would rather be able to cut off one PC alone, make one token per PC.
-
-### What happens then
-
-- Recast looks for a new version when it starts, and once a day after that if it keeps running.
-- **Automatic** (the default): a new version is downloaded, checked, and installed once the Recast window has been closed for a moment, never in the middle of a rewrite. Recast restarts itself in the background and its tray icon says "Recast updated to version N" with a line about what changed.
-- **Ask first**: the tray icon says a new version is out and nothing is downloaded. Install it from the tray menu (**Install version N and restart**) or from the gear, **Updates**, **Install now**.
+- Recast looks for a new version shortly after it starts, and once a day after that if it keeps running.
+- **Ask first** (the default): the tray icon says a new version is out, with a line about what changed. Nothing is downloaded until you choose it, from the tray menu (**Install version N and restart**) or from the gear, **Updates**, **Install now**.
+- **Automatic**: a new version is downloaded, checked, and installed once the Recast window has been closed for a moment, never in the middle of a rewrite. Recast restarts itself in the background and its tray icon says "Recast updated to version N" with a line about what changed.
 - **Off**: Recast never looks by itself. **Check now** on the Updates page still looks once.
 
-The Updates page also shows which version this PC runs and what the last check found. The tray menu shows the version as well.
+Choose between them under the gear, **Updates**. That page also shows which version this PC runs and what the last check found. The tray menu shows the version as well.
+
+A copy that was set to Automatic before version 13 stays on Automatic.
 
 ### What it trusts and what it sends
 
-- Updates come from one address only, `api.github.com`, for the repository named above. Anyone who can push to that repository can change what your PCs run: that is your GitHub account, and Claude when you ask it to release a version. Protect the account with two-factor sign-in.
-- A check sends the token and nothing else: no draft, no history, no name for the PC. GitHub sees the PC's internet address, as any website does.
-- The token can only read that one repository. It is stored in plain text in `config.json`, like an API key. If a PC is lost, delete the token on GitHub (Settings, Developer settings, Fine-grained tokens) and paste a new one on the others.
-- Before anything is replaced, every downloaded file must match the SHA-256 checksum listed in the release, and the new `recast.py` is started once to prove this PC's Python can load it. Only plain files next to `recast.py` can be written (`.py`, `.bat`, `.md`, `.txt`), never anything outside this folder.
+- Updates come from one address only, `api.github.com`, for the repository named above. Whoever can change that repository's `main` branch decides what an update contains. That is the author, through their GitHub account and the Claude coding assistant they work with. Changes from anyone else only get in when the author merges them. If you would rather read each change before running it, keep **Ask first** and look at the repository's history before you click, or choose **Off**.
+- A check asks GitHub which version is out. It sends no draft, no history and no name for the PC. GitHub sees the PC's internet address, as any website does.
+- Before anything is replaced, every downloaded file must match the SHA-256 checksum listed in the release, and the new `recast.py` is started once to prove this PC's Python can load it. The checksum guards against a damaged or half-finished download; it comes from the same repository as the files, so it is not a second opinion on what they contain. Only plain files next to `recast.py` can be written (`.py`, `.bat`, `.md`, `.txt`), never anything outside this folder.
 - The version being replaced starts the new one and waits for it to report that it is up. If it does not within a minute, the old files are put back, the old version starts again, and that release is skipped on this PC. Its tray icon tells you.
 - The files an update replaced are kept in `updates\previous` in this folder until the next update.
-- If the token stops working (expired or deleted), the tray icon says so once, and the Updates page says so until it is fixed. Recast itself keeps working as before.
+
+### The update token (optional)
+
+GitHub allows about 60 requests an hour from one internet address without signing in. A check takes two, and Recast checks once or twice a day, so this only matters on a network that many people share, such as a campus or an office. If the Updates page says GitHub asked Recast to slow down, a token lifts the limit:
+
+1. Open [this prefilled page](https://github.com/settings/personal-access-tokens/new?name=Recast+updates&description=Lets+Recast+check+for+updates&expires_in=none) on GitHub. Leave **Repository access** on **Public repositories** and add no permissions. Click **Generate token** and copy it (it starts with `github_pat_`). GitHub shows it only once.
+2. Open Recast, click the gear, then **Updates**. Paste the token into **Update token** and click **Save**.
+
+Such a token can read what anyone can read and nothing more. It is sent to `api.github.com` with each check, and stored in plain text in `config.json`. If GitHub stops accepting it, Recast checks without it and says so on the Updates page.
 
 ## Is it running?
 
@@ -169,12 +171,13 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 - `transparency`: `0` (solid, default), `1`, `2` or `3` (most see-through). Same as **Transparency** under the gear and Ctrl+T.
 - `size`: `100` (default) is the size Windows' display scaling gives; `85`, `115`, `130` and `150` are the other choices under the gear, and any whole number from 70 to 200 works here. Same as **Size** under the gear and Ctrl+plus / Ctrl+minus.
 - `always_on_top`: `true` (default) keeps the window above other windows; `false` lets them cover it. Same as the pin button.
-- `updates`: `auto` (default), `ask` or `off`. `update_token`: the read-only GitHub token. Both are on the Updates page under the gear.
+- `updates`: `ask` (default), `auto` or `off`. `update_token`: an optional GitHub token for the update check. Both are on the Updates page under the gear.
 - `borderless`: set to `false` for a normal Windows title bar if the popup ever fails to take keyboard focus.
 
 ## Good to know
 
 - Your text is sent to Anthropic to be rewritten. On this PC, Recast keeps your rewrites for 24 hours in `history.json` (see "History"); set **Keep history** to Off to keep nothing.
+- Your text travels through the Windows clipboard on its way in and out. When Recast pastes a rewrite for you, it marks it so that Windows keeps it out of the clipboard history (**Win+V**) and out of the clipboard synced to your other devices. Two copies are not marked, because they are ordinary copies: the one the other app makes when Recast collects your draft, and anything you copy yourself with **Copy**. If clipboard history or sync is on in Windows (Settings > System > Clipboard), those can be kept there, and synced to your Microsoft account.
 - With the default Claude Code option, Recast installs nothing beyond Python, unless you set up voice input. To remove everything: delete this folder (updates are downloaded into it and nowhere else), `%APPDATA%\Recast` and `%LOCALAPPDATA%\Recast`, and uninstall Python from Windows Settings if nothing else uses it.
 - When Claude Code runs inside WSL, your draft is piped straight to it and never written to disk there. Recast keeps only its fixed instructions in a private folder under `/tmp` in WSL. The Anthropic SDK is only installed if you choose the API key option.
 - An API key is stored in plain text in `config.json`. Leave it blank to use the `ANTHROPIC_API_KEY` environment variable or an `ant auth login` sign-in instead. If you use that sign-in and Claude Code later warns that its own login is expiring, run `/login` in Claude Code first; otherwise it can switch to the Console sign-in and bill that account.

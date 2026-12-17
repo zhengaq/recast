@@ -3,7 +3,7 @@
 # icon, the single-instance lock handed from the old version to the new one,
 # pythonw.exe, and the forced stop of a new version that never says it is up.
 #
-#   update_wine.sh <recast folder> good|crash|hang|ask [shots folder]
+#   update_wine.sh <recast folder> good|crash|hang|ask|fresh [shots folder]
 #
 # Needs wine, xdotool, openbox, stalonetray, imagemagick and a Windows Python
 # (uv python install cpython-3.12-windows-x86_64-none), linked as /tmp/winpy/py.

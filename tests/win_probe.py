@@ -19,7 +19,9 @@ buf = ctypes.create_unicode_buffer(n + 1)
 u.SendMessageW(edit, 0x000D, n + 1, ctypes.cast(buf, ctypes.c_void_p))
 fg = u.GetForegroundWindow()
 title = ctypes.create_unicode_buffer(200); u.GetWindowTextW(fg, title, 200)
-out = dict(notepad=buf.value, clipboard=p.get_clipboard(), fg_is_notepad=bool(fg) and fg == note, fg_title=title.value,
+# Whether what is on the clipboard carries the "do not keep this" marks.
+private = all(u.IsClipboardFormatAvailable(u.RegisterClipboardFormatW(name)) for name in recast._CLIPBOARD_PRIVATE)
+out = dict(notepad=buf.value, clipboard=p.get_clipboard(), clipboard_private=private, fg_is_notepad=bool(fg) and fg == note, fg_title=title.value,
            notepad_type_only=p.is_type_only(note, recast.DEFAULTS["type_only_apps"]), exe=p._exe_name(note), rect=p.window_rect(note))
 with open(sys.argv[2], "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False)

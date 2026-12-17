@@ -4,7 +4,7 @@ A Windows hotkey tool that turns a rough thought (Chinese, English or mixed) int
 
 ## The main branch is what every installed copy runs
 
-Installed copies (version 9 and later) update themselves from this repository. Each one reads `release.json` on `main` through the GitHub API with a read-only token, and if its `version` is higher than its own, downloads the files listed there, checks each against the listed SHA-256, starts the new `recast.py` once with `--self-check`, swaps the files and restarts. So **a push to `main` that raises the version is a release to every PC**, with no further step and no way to call it back except releasing a higher version.
+Installed copies (version 9 and later) update themselves from this repository. Each one reads `release.json` on `main` through the GitHub API (no token needed from version 13 on; a saved token is sent if there is one), and if its `version` is higher than its own, downloads the files listed there, checks each against the listed SHA-256, starts the new `recast.py` once with `--self-check`, swaps the files and restarts. A copy set to Automatic does this unattended; a new install asks its user first. So **a change to `main` that raises the version is a release to every PC**, with no further step and no way to call it back except releasing a higher version.
 
 To release:
 
@@ -44,7 +44,7 @@ Files are served byte for byte (`.gitattributes` turns off line-ending conversio
 
 All in `tests/`. They need Linux with `python3-tk`, `xvfb`, `openbox`, `xdotool` and `imagemagick`; the Wine ones also need `wine`, `stalonetray` and a Windows Python (`uv python install cpython-3.12-windows-x86_64-none`, linked as `/tmp/winpy/py`).
 
-- Updates: `test_update.py <repo> <scratch>` (the updater against `fake_github.py`), `update_ui.py <repo> <scratch> <shots> [light|dark]` (the Updates page in Settings, ends with a real install), `update_linux.sh <repo> good|crash|hang|ask` and `update_wine.sh <repo> good|crash|hang|ask` (a whole update with real processes, including the roll back). Run them one at a time: they find their processes by name.
+- Updates: `test_update.py <repo> <scratch>` (the updater against `fake_github.py`), `update_ui.py <repo> <scratch> <shots> [light|dark]` (the Updates page in Settings, ends with a real install), `update_linux.sh <repo> good|crash|hang|ask|fresh` and `update_wine.sh <repo> good|crash|hang|ask|fresh` (a whole update with real processes, including the roll back). Run them one at a time: they find their processes by name.
 - Screens: `fit_linux.sh <repo> [shots]` runs `fit_screens.py` on 17 screens (1024x768 to 4K, 100% to 225% scaling) and fails if any view leaves the screen; `fit_wine.sh <repo>` checks the same on the Windows path, with the work area Windows reports. Run it after any change to the layout, to Settings rows or to fonts.
 - Everything else: `test_core.py`, `test_claude_code.py`, `test_wsl.py`, `test_voice.py`, `ui_linux.py`, and the `*_wine.sh` scripts for the Windows path (hotkeys, tray, pin, transparency, voice, the start script).
 

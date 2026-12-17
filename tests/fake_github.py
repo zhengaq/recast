@@ -4,9 +4,13 @@
 
 Serves the three requests Recast's updater makes, from the files in the
 release folder (which holds release.json and the files it lists). The file
-"mode.txt" in that folder changes how it answers: ok, 401, 404, 500,
+"mode.txt" in that folder changes how it answers: ok, private, 401, 404, 500,
 ratelimit, elsewhere:<port> (redirect to another host), corrupt (one byte of
-recast.py is changed on the way out). The token it accepts is "good-token".
+recast.py is changed on the way out).
+
+Like GitHub with a public repository, it answers a request that carries no
+token, and refuses one that carries a token it does not know (the one it knows
+is "good-token"). In the mode "private" it answers 404 without a token.
 """
 import json
 import sys
@@ -41,9 +45,10 @@ class Handler(BaseHTTPRequestHandler):
             mode = (FOLDER / "mode.txt").read_text().strip()
         except OSError:
             mode = "ok"
-        if mode == "401" or self.headers.get("Authorization") != "Bearer good-token":
+        sent = self.headers.get("Authorization")
+        if mode == "401" or sent not in (None, "Bearer good-token"):
             return self.answer(401, b'{"message":"Bad credentials"}')
-        if mode == "404":
+        if mode == "404" or (mode == "private" and sent is None):
             return self.answer(404, b'{"message":"Not Found"}')
         if mode == "500":
             return self.answer(500, b"oops")

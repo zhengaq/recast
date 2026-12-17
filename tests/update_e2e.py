@@ -2,7 +2,10 @@
 stand-in GitHub, installs it once its window is closed, and the old version
 starts the new one and watches it come up (or puts itself back).
 
-    python3 update_e2e.py <recast folder> <scratch folder> good|crash|hang|ask [shots folder]
+    python3 update_e2e.py <recast folder> <scratch folder> good|crash|hang|ask|fresh [shots folder]
+
+"fresh" is a PC where nothing was ever set: no token and no choice about
+updates. It must look by itself, tell, and install nothing without a click.
 
 Needs a display with a window manager (Xvfb + openbox) and xdotool. Under
 Wine, set RECAST_PYTHON to the Windows python.exe launcher and run this
@@ -43,6 +46,7 @@ SAY = "            started_note_path().write_text("
 EDITS = {
     "good": lambda text: text,
     "ask": lambda text: text,
+    "fresh": lambda text: text,
     # Loads fine, so it passes the start-up check, then fails as it starts.
     "crash": lambda text: text.replace(START, START + '    raise RuntimeError("this version cannot start")\n', 1),
     # Comes up but never says so.
@@ -50,15 +54,16 @@ EDITS = {
 }
 text = (RELEASE / "recast.py").read_text(encoding="utf-8")
 changed = EDITS[SCENARIO](text.replace(f"VERSION = {NOW} ", f"VERSION = {NEXT} ", 1))
-assert changed != text and (SCENARIO in ("good", "ask") or changed.count("\n") != text.count("\n")
+assert changed != text and (SCENARIO in ("good", "ask", "fresh") or changed.count("\n") != text.count("\n")
                             or "elsewhere.json" in changed)
 (RELEASE / "recast.py").write_text(changed, encoding="utf-8", newline="")
 (RELEASE / "release.json").write_text(json.dumps(
     release_tool.describe(RELEASE, "Updates now install themselves.")), encoding="utf-8")
-(DATA / "config.json").write_text(json.dumps({
-    "config_version": 2, "update_token": "good-token", "tray_hint_shown": True,
-    "borderless": WINE,       # on plain X only a framed window is given the keyboard
-    "updates": "ask" if SCENARIO == "ask" else "auto"}), encoding="utf-8")
+settings = {"config_version": 2, "tray_hint_shown": True,
+            "borderless": WINE}       # on plain X only a framed window is given the keyboard
+if SCENARIO != "fresh":
+    settings.update(update_token="good-token", updates="ask" if SCENARIO == "ask" else "auto")
+(DATA / "config.json").write_text(json.dumps(settings), encoding="utf-8")
 
 with socket.socket() as probe:
     probe.bind(("127.0.0.1", 0))
@@ -175,7 +180,7 @@ wait("its window opens", window_open, 30)
 check("closing the window leaves it running", close_window() and first.poll() is None)
 closed_at = time.time()
 
-if SCENARIO == "ask":
+if SCENARIO in ("ask", "fresh"):
     wait("the newer version is noticed", lambda: state().get("result") == "available", 40)
     time.sleep(40)
     check("ask mode: nothing is downloaded or installed without a click",
@@ -184,6 +189,9 @@ if SCENARIO == "ask":
     asked = [json.loads(line)["path"] for line in LOG.read_text().splitlines()]
     check("ask mode: only the release description was fetched",
           all("commits/main" in path or "release.json" in path for path in asked), str(asked))
+    if SCENARIO == "fresh":
+        sent = [json.loads(line)["headers"] for line in LOG.read_text().splitlines()]
+        check("a fresh PC: asked without any token", sent and not any("Authorization" in h for h in sent))
     print(f"\n{len(passed)} checks passed ({SCENARIO})")
     sys.exit(0)
 

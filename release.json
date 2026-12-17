@@ -1,10 +1,10 @@
 {
-  "version": 12,
-  "notes": "The tray icon is now Recast's new logo: a wavy line above a straight one. Nothing else changed.",
+  "version": 13,
+  "notes": "Updates now work without a token. Rewrites that Recast pastes for you stay out of the Windows clipboard history and sync.",
   "files": {
     "recast.py": {
-      "sha256": "56e36a4bcd41d9fa781db438d31b8c80b506fcf3ee34f9937485c624ae974fa8",
-      "size": 250818
+      "sha256": "127128a7cac5d1e2e6df6942c2e1354f161e771331f0d7819dd40a0d70c57929",
+      "size": 254041
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "dd7c40e96752df6616d1f0c1fe3daa3bcbbb6139a903fdbe1022cd78f3523c81",
-      "size": 19600
+      "sha256": "8c15afc478158feb410679e37c69c361c8de9b468a93d1fa74ed15d19639976d",
+      "size": 20382
     }
   }
 }
