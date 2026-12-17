@@ -1,0 +1,41 @@
+name: Something is not working
+description: Recast did something wrong, or did nothing when it should have.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything you write here is public.
+
+        - Leave out the text you were rewriting, your API key and your update token. None of them is needed to look into a problem.
+        - For a security problem, go back and choose **Report a security problem**. That report is private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what Recast did instead. If Recast showed a message, copy its words.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Recast version
+      description: Right-click the tray icon. The grey line in the menu starts with the version.
+      placeholder: "13"
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: How Recast reaches Claude
+      options:
+        - Claude Code on Windows
+        - Claude Code in WSL
+        - An API key
+        - I am not sure
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11

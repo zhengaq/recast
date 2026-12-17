@@ -1,0 +1,13 @@
+name: An idea or a question
+description: Something Recast could do, or something that is unclear.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything you write here is public. Leave out the text you were rewriting, your API key and your update token.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea or question
+    validations:
+      required: true
