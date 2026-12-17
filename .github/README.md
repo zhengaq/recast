@@ -1,3 +1,5 @@
+<p align="center"><img src="/assets/logo.svg" width="96" height="96" alt="Recast logo: a wavy line above a straight one"></p>
+
 # Recast
 
 **An agent can work for hours on what you typed in ten seconds.**

@@ -110,6 +110,8 @@ for label, change in {
     "hidden name": lambda m: m["files"].update({".x.py": {"sha256": "a" * 64, "size": 5}}),
     "an exe": lambda m: m["files"].update({"x.exe": {"sha256": "a" * 64, "size": 5}}),
     "a device name": lambda m: m["files"].update({"con.txt": {"sha256": "a" * 64, "size": 5}}),
+    "a device name and a space": lambda m: m["files"].update({"con .py": {"sha256": "a" * 64, "size": 5}}),
+    "a space before the dot": lambda m: m["files"].update({"notes .txt": {"sha256": "a" * 64, "size": 5}}),
     "short checksum": lambda m: m["files"].update({"recast.py": {"sha256": "abc", "size": 5}}),
     "upper case checksum": lambda m: m["files"].update({"recast.py": {"sha256": "A" * 64, "size": 5}}),
     "huge file": lambda m: m["files"].update({"recast.py": {"sha256": "a" * 64, "size": 10 ** 9}}),
@@ -146,6 +148,19 @@ check("request: carries the token, a plain user agent and nothing else of note",
       and set(sent) <= {"authorization", "user-agent", "accept", "x-github-api-version", "host",
                         "connection", "accept-encoding"}, str(sent))
 check("state: the check is remembered", recast.load_update_state().get("result") == "current")
+
+# No token is needed: the repository is public.
+log.unlink()
+what, found, _ = run_check(token="")
+requests = [json.loads(line) for line in log.read_text().splitlines()]
+sent = {key.lower(): value for key, value in requests[0]["headers"].items()}
+check("no token: the check works", what == "current" and found["version"] == NOW, f"{what} {found}")
+check("no token: no authorization is sent, and nothing else of note",
+      len(requests) == 2 and "authorization" not in sent and sent.get("user-agent") == "Recast-updater"
+      and set(sent) <= {"user-agent", "accept", "x-github-api-version", "host", "connection",
+                        "accept-encoding"}, str(sent))
+check("no token: nothing is said about a refused token",
+      not found.get("token_refused") and recast.load_update_state().get("token_refused") is False)
 server.kill()
 
 older = make_release(SCRATCH / "release-older", NOW - 1)
@@ -183,8 +198,41 @@ for mode, kind, words in (("401", "token", "refused the update token"),
           what == "error" and found["kind"] == kind and words in found["message"]
           and not (staged / "recast.py").exists(), f"{what} {found}")
 (newer / "mode.txt").write_text("ok")
+
+# A token GitHub no longer accepts is not needed to read a public repository:
+# the check goes on without it, says so, and the token is not sent again.
+newer_log = SCRATCH / "newer.log"
+server.kill()
+server = serve(newer, newer_log)
 what, found, _ = run_check(token="wrong-token")
-check("wrong token: refused", what == "error" and found["kind"] == "token", f"{what} {found}")
+requests = [json.loads(line) for line in newer_log.read_text().splitlines()]
+carried = ["Authorization" in request["headers"] for request in requests]
+check("wrong token: the update still arrives, without the token",
+      what == "ready" and found.get("token_refused") is True
+      and recast.load_update_state().get("token_refused") is True, f"{what} {found}")
+check("wrong token: sent once, then never again", carried[0] and not any(carried[1:]), str(carried))
+what, found, _ = run_check(token="")
+check("no token: downloaded, checked and ready", what == "ready" and not found.get("token_refused"),
+      f"{what} {found}")
+
+# While the repository cannot be read without a token, a wrong token is the
+# thing to report, and no token at all is not called a token problem.
+(newer / "mode.txt").write_text("private")
+what, found, _ = run_check(token="wrong-token")
+check("private, wrong token: refused, and the token is named",
+      what == "error" and found["kind"] == "token" and "refused the update token" in found["message"],
+      f"{what} {found}")
+what, found, _ = run_check(token="")
+check("private, no token: said plainly, not blamed on a token",
+      what == "error" and found["kind"] == "" and "nothing to read" in found["message"]
+      and not (staged / "recast.py").exists(), f"{what} {found}")
+what, found, _ = run_check()
+check("private, good token: works", what == "ready", f"{what} {found}")
+(newer / "mode.txt").write_text("ratelimit")
+what, found, _ = run_check(token="")
+check("rate limit, no token: says why", what == "error" and "few checks an hour" in found["message"],
+      f"{what} {found}")
+(newer / "mode.txt").write_text("ok")
 
 # A redirect to another host must not be followed: the token would go with it.
 other_log = SCRATCH / "other.log"

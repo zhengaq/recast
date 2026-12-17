@@ -1,10 +1,10 @@
 {
-  "version": 11,
-  "notes": "Recast now fits any screen: nothing runs off the bottom, it opens on the monitor you are using, and Ctrl+plus or Ctrl+minus changes its size.",
+  "version": 13,
+  "notes": "Updates now work without a token. Rewrites that Recast pastes for you stay out of the Windows clipboard history and sync.",
   "files": {
     "recast.py": {
-      "sha256": "a6b59501c2697088a20e31c6d3d728c4f95da6bff64158ef724705d14729157b",
-      "size": 249947
+      "sha256": "127128a7cac5d1e2e6df6942c2e1354f161e771331f0d7819dd40a0d70c57929",
+      "size": 254041
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "1fbd6bc54d796a6fc67b0ca7dabdc9acd1bbce6d4349375370aa20a9edba9131",
-      "size": 19577
+      "sha256": "8c15afc478158feb410679e37c69c361c8de9b468a93d1fa74ed15d19639976d",
+      "size": 20382
     }
   }
 }

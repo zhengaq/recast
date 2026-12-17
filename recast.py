@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 11     # a whole number that only goes up; release.json carries the same one
+VERSION = 13     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -236,11 +236,12 @@ DEFAULTS = {
     "size": 100,
     # How long rewrites stay in the history, in hours. 0 keeps no history.
     "history_hours": 24,
-    # How new versions arrive: "auto" installs them while Recast is not in
-    # use, "ask" tells you and waits for a click, "off" never looks.
-    "updates": "auto",
-    # A read-only GitHub token for the private repository Recast updates
-    # from. Until one is here, Recast never looks for updates.
+    # How new versions arrive: "ask" tells you one is out and waits for a
+    # click, "auto" installs them while Recast is not in use, "off" never
+    # looks.
+    "updates": "ask",
+    # Optional: a GitHub token to check for updates with. None is needed;
+    # with one, GitHub allows more checks an hour from a shared network.
     "update_token": "",
     # Set once the "still running" bubble has been shown.
     "tray_hint_shown": False,
@@ -640,7 +641,11 @@ class ClaudeCodeBackend:
         args = args.replace("SYSTEM_PROMPT_FILE", f'"$dir/{name}"')
         script = "\n".join(_WSL_FIND_CLAUDE + [
             'dir="${TMPDIR:-/tmp}/recast-$(id -u)"',
-            'mkdir -p "$dir" && chmod 700 "$dir" && cd "$dir" || exit 1',
+            # /tmp is shared: only a real folder that this user owns will do, never
+            # a link or a folder that someone else put there first.
+            'if ! { mkdir -p "$dir" && [ ! -L "$dir" ] && [ -O "$dir" ] && chmod 700 "$dir" && cd "$dir"; }; then',
+            '  echo "Recast could not use its folder $dir"; exit 1',
+            'fi',
             'find . -maxdepth 1 -name "system-*" -mtime +7 -delete 2>/dev/null',
             f"cat > \"{name}.$$\" <<'{end}'",
             system,
@@ -876,7 +881,7 @@ class StubPlatform:
     def get_clipboard(self):
         return None
 
-    def set_clipboard(self, text):
+    def set_clipboard(self, text, private=False):
         return False
 
     def bring_to_front(self, hwnd):
@@ -981,6 +986,8 @@ if IS_WINDOWS:
     _user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
     _user32.SetClipboardData.restype = wintypes.HANDLE
     _user32.GetClipboardSequenceNumber.restype = wintypes.DWORD
+    _user32.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+    _user32.RegisterClipboardFormatW.restype = wintypes.UINT
     _kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
     _kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
     _kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
@@ -1000,6 +1007,10 @@ if IS_WINDOWS:
     _WM_HOTKEY, _WM_QUIT = 0x0312, 0x0012
     _INPUT_KEYBOARD, _KEYEVENTF_KEYUP = 1, 0x0002
     _CF_UNICODETEXT, _GMEM_MOVEABLE = 13, 0x0002
+    # Clipboard formats Windows and clipboard managers read as "do not keep
+    # this": the first by being there at all, the other two by holding a zero.
+    _CLIPBOARD_PRIVATE = ("ExcludeClipboardContentFromMonitorProcessing",
+                          "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard")
     _VK_SHIFT, _VK_CONTROL, _VK_MENU, _VK_LWIN, _VK_RWIN = 0x10, 0x11, 0x12, 0x5B, 0x5C
     _TERMINAL_CLASSES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS",
                          "mintty", "VirtualConsoleClass", "PuTTY"}
@@ -1238,14 +1249,28 @@ if IS_WINDOWS:
             finally:
                 _user32.CloseClipboard()
 
-        def set_clipboard(self, text: str) -> bool:
-            data = text.encode("utf-16-le") + b"\x00\x00"
+        @staticmethod
+        def _global(data: bytes):
+            """A block of memory the clipboard can take over, or None."""
             handle = _kernel32.GlobalAlloc(_GMEM_MOVEABLE, len(data))
             if not handle:
-                return False
+                return None
             pointer = _kernel32.GlobalLock(handle)
+            if not pointer:
+                _kernel32.GlobalFree(handle)
+                return None
             ctypes.memmove(pointer, data, len(data))
             _kernel32.GlobalUnlock(handle)
+            return handle
+
+        def set_clipboard(self, text: str, private: bool = False) -> bool:
+            """Put text on the clipboard. private is for text that only passes
+            through on its way into another app: it asks Windows to keep it
+            out of the clipboard history (Win+V) and out of the clipboard
+            that is synced to the user's other devices."""
+            handle = self._global(text.encode("utf-16-le") + b"\x00\x00")
+            if not handle:
+                return False
             if not self._open_clipboard():
                 _kernel32.GlobalFree(handle)
                 return False
@@ -1254,6 +1279,12 @@ if IS_WINDOWS:
                 if not _user32.SetClipboardData(_CF_UNICODETEXT, handle):
                     _kernel32.GlobalFree(handle)
                     return False
+                if private:
+                    for name in _CLIPBOARD_PRIVATE:
+                        mark = _user32.RegisterClipboardFormatW(name)
+                        zero = self._global(b"\x00\x00\x00\x00") if mark else None
+                        if zero and not _user32.SetClipboardData(mark, zero):
+                            _kernel32.GlobalFree(zero)
                 return True
             finally:
                 _user32.CloseClipboard()
@@ -1288,7 +1319,7 @@ if IS_WINDOWS:
         def paste_into(self, hwnd, text: str, reselect: bool) -> bool:
             """Put text on the clipboard and paste it into hwnd. False means
             the window could not be focused; the text stays on the clipboard."""
-            if not self.set_clipboard(text):
+            if not self.set_clipboard(text, private=True):
                 return False
             if not self.bring_to_front(hwnd):
                 return False
@@ -2120,10 +2151,27 @@ def make_recorder():
 
 def icon_pixels(size: int, color: str = "#5856d6") -> bytes:
     """The Recast mark as RGBA pixels, top row first: a rounded square with
-    a short faint line (the draft) above a longer bright one (the rewrite)."""
+    a faint wavy line (the thought as typed) above a bright straight one
+    (the rewrite). It is the drawing in assets/logo.svg, which is 64 units
+    wide, so the numbers below are in those units."""
     red, green, blue = _rgb(color)
-    radius = size * 0.24
-    half = size / 2
+    unit = size / 64
+    radius, half = 14.5 * unit, size / 2
+    # The wave: one and a half periods, as a run of short straight pieces.
+    left, right, wave_y, swing, wave_r = 17.5 * unit, 46.5 * unit, 24.5 * unit, 5 * unit, 3.4 * unit
+    pieces = 24
+    wave = [(left + (right - left) * k / pieces,
+             wave_y - swing * math.sin(3 * math.pi * k / pieces)) for k in range(pieces + 1)]
+
+    def in_wave(x, y):
+        if not (left - wave_r <= x <= right + wave_r and abs(y - wave_y) <= swing + wave_r):
+            return False
+        for (ax, ay), (bx, by) in zip(wave, wave[1:]):
+            dx, dy = bx - ax, by - ay
+            along = min(max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0), 1)
+            if math.hypot(x - ax - along * dx, y - ay - along * dy) <= wave_r:
+                return True
+        return False
 
     def in_capsule(x, y, x0, x1, cy, thick):
         r = thick / 2
@@ -2142,15 +2190,15 @@ def icon_pixels(size: int, color: str = "#5856d6") -> bytes:
                     if math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius > 0:
                         continue
                     cover += 1
-                    if in_capsule(x, y, size * 0.24, size * 0.58, size * 0.37, size * 0.13):
+                    if in_wave(x, y):
                         top += 1
-                    elif in_capsule(x, y, size * 0.24, size * 0.76, size * 0.63, size * 0.13):
+                    elif in_capsule(x, y, 13.8 * unit, 50.2 * unit, 43.5 * unit, 7.4 * unit):
                         bottom += 1
             total = steps * steps
             if not cover:
                 out += b"\x00\x00\x00\x00"
                 continue
-            white = (0.55 * top + bottom) / cover
+            white = (0.6 * top + bottom) / cover
             out += bytes((round(red + (255 - red) * white), round(green + (255 - green) * white),
                           round(blue + (255 - blue) * white), round(255 * cover / total)))
     return bytes(out)
@@ -2586,10 +2634,10 @@ def make_tray(on_event, describe):
 # --------------------------------------------------------------------------
 # Updates
 # --------------------------------------------------------------------------
-# Recast keeps itself current from one place: a private GitHub repository.
-# It never looks there until a read-only token for that repository has been
-# pasted into Settings on this PC. A check sends that token to
-# api.github.com and nothing else: no draft, no history, no name for this PC.
+# Recast keeps itself current from one place: its public GitHub repository.
+# A check asks api.github.com which version is out and sends nothing else:
+# no draft, no history, no name for this PC. A token is optional; when one
+# is saved in Settings it goes with the check, to api.github.com only.
 #
 # A new version is only put in place after every file matched the checksum
 # in the release and the new recast.py has started once on this PC's Python.
@@ -2662,8 +2710,9 @@ def update_base() -> str:
 
 
 class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
-    """The token travels with every request, so a redirect is only followed
-    when it stays on the host that was asked."""
+    """A token may travel with the request, and updates come from one host
+    only, so a redirect is only followed when it stays on the host that
+    was asked."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         asked, told = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
@@ -2673,25 +2722,33 @@ class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def _update_get(path: str, token: str, accept: str, limit: int) -> bytes:
-    """One read-only request to the update repository."""
-    request = urllib.request.Request(update_base() + path, headers={
-        "Accept": accept, "Authorization": "Bearer " + token,
-        "User-Agent": "Recast-updater", "X-GitHub-Api-Version": "2022-11-28"})
+    """One read-only request to the update repository, with the token when
+    there is one."""
+    headers = {"Accept": accept, "User-Agent": "Recast-updater",
+               "X-GitHub-Api-Version": "2022-11-28"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(update_base() + path, headers=headers)
     try:
         with urllib.request.build_opener(_SameHostRedirects).open(request, timeout=20) as response:
             data = response.read(limit + 1)
     except urllib.error.HTTPError as exc:
         headers = exc.headers or {}
         limited = headers.get("x-ratelimit-remaining") == "0" or headers.get("retry-after")
-        if exc.code == 401:
+        if exc.code == 401 and token:
             raise UpdateError("GitHub refused the update token. It may have expired or been "
-                              "deleted: make a new one and paste it in Settings.", "token")
+                              "deleted: clear it in Settings, or paste a new one.", "token")
         if exc.code == 429 or (exc.code == 403 and limited):
-            raise UpdateError("GitHub asked Recast to slow down. It will try again later.")
-        if exc.code in (403, 404):
-            raise UpdateError(f"GitHub found nothing at {UPDATE_REPO} for this token. Check that "
-                              "the token covers that repository, with Contents set to "
-                              "Read-only.", "token")
+            raise UpdateError("GitHub asked Recast to slow down. It will try again later."
+                              + ("" if token else " Without a token GitHub allows only a few "
+                                 "checks an hour from one internet address."))
+        if exc.code in (403, 404) and token:
+            raise UpdateError(f"GitHub found nothing at {UPDATE_REPO} for this token. Clear the "
+                              "token in Settings, or paste one that can read public "
+                              "repositories.", "token")
+        if exc.code in (401, 403, 404):
+            raise UpdateError(f"GitHub has nothing to read at {UPDATE_REPO} right now. Recast "
+                              "will try again later.")
         raise UpdateError(f"GitHub answered with an error ({exc.code}). Recast will try again later.")
     except UpdateError:
         raise
@@ -2719,7 +2776,8 @@ def read_manifest(raw: bytes) -> dict:
     checked = {}
     for name, entry in files.items():
         if not isinstance(name, str) or not _UPDATE_NAME.fullmatch(name) \
-                or name.split(".")[0].lower() in _UPDATE_RESERVED or not isinstance(entry, dict):
+                or name.split(".")[0].strip().lower() in _UPDATE_RESERVED \
+                or " ." in name or not isinstance(entry, dict):
             raise wrong
         digest, size = entry.get("sha256"), entry.get("size")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest) \
@@ -2877,7 +2935,7 @@ class Updater:
         self.working = False
 
     def start(self, token: str, download: bool, retry_bad: bool = False) -> bool:
-        if self.working or not token:
+        if self.working:
             return False
         self.working = True
         threading.Thread(target=self._run, args=(token, download, retry_bad), daemon=True).start()
@@ -2889,7 +2947,19 @@ class Updater:
             # Whatever an earlier check left waiting is no longer the answer.
             shutil.rmtree(update_dir() / "new", ignore_errors=True)
             self.report("progress", "Checking for updates")
-            found = self.find(token)
+            try:
+                found = self.find(token)
+            except UpdateError as exc:
+                if exc.kind != "token":
+                    raise
+                # The repository is public: a token that stopped working is
+                # not needed to read it. Only if that fails too is the token
+                # the thing to report.
+                try:
+                    found = self.find("")
+                except UpdateError:
+                    raise exc from None
+                token, found["token_refused"] = "", True
             version = found["version"]
             if version <= VERSION:
                 what = "current"
@@ -2910,7 +2980,8 @@ class Updater:
             found = {"message": "The update check ran into an internal error. Details are in "
                                 "error.log.", "kind": ""}
         self.state.update(checked_at=time.time(), result=what, message=found.get("message", ""),
-                          version=found.get("version"), notes=found.get("notes", ""))
+                          version=found.get("version"), notes=found.get("notes", ""),
+                          token_refused=bool(found.get("token_refused")))
         save_update_state(self.state)
         self.working = False
         self.report(what, found)
@@ -3433,9 +3504,9 @@ class Popup:
         self.set_rows["version"] = (name, box)
         self._set_row += 1
         ttk.Label(frame, style="Muted.TLabel", wraplength=px(self.WIDTH - 20), justify="left", text=(
-            f"{APP} updates itself from one place, the private repository github.com/{UPDATE_REPO}. "
-            "The token lets this PC read it and nothing more. A check sends the token to "
-            "api.github.com, and nothing about you, this PC or what you write.\n\n"
+            f"{APP} gets new versions from one place, github.com/{UPDATE_REPO}. A check asks "
+            "api.github.com which version is out, and sends nothing about you, this PC or what "
+            "you write. No token is needed; with one, GitHub allows more checks an hour.\n\n"
             "A new version is installed only after every file matched the checksum in the "
             "release and the new version has started once on this PC. If it then fails to come "
             "up, the previous version is put back.")).grid(
@@ -4034,10 +4105,12 @@ class Popup:
         saved, self.saved_clipboard = self.saved_clipboard, None
         if not saved or not self.cfg.get("restore_clipboard"):
             return
+        # Windows already recorded this text when it was first copied: putting
+        # it back is not a new copy, so it stays out of the history this time.
         if delay_ms:
-            self.root.after(delay_ms, lambda: self.plat.set_clipboard(saved))
+            self.root.after(delay_ms, lambda: self.plat.set_clipboard(saved, private=True))
         else:
-            self.plat.set_clipboard(saved)
+            self.plat.set_clipboard(saved, private=True)
 
     def quit(self):
         self.stop_listening(cancel=True)
@@ -4695,7 +4768,7 @@ class Popup:
     # ---- updates ---------------------------------------------------------
     def update_mode(self) -> str:
         mode = str(self.cfg.get("updates") or "")
-        return mode if mode in dict(UPDATE_CHOICES) else "auto"
+        return mode if mode in dict(UPDATE_CHOICES) else DEFAULTS["updates"]
 
     def _update_token(self) -> str:
         return str(self.cfg.get("update_token") or "").strip()
@@ -4714,19 +4787,20 @@ class Popup:
         if self.update_ready:
             if self._update_idle():
                 self.install_update()
-        elif self.update_mode() != "off" and self._update_token():
+        elif self.update_mode() != "off":
             since = time.time() - float(self.updater.state.get("checked_at") or 0)
             if not self.update_checked or not 0 <= since < UPDATE_EVERY:
                 self.check_updates()
         if not self.handover:
             self.root.after(30_000, self._update_tick)
 
-    def check_updates(self, install: bool = False, token: str = "", retry_bad: bool = False) -> bool:
+    def check_updates(self, install: bool = False, token: str | None = None,
+                      retry_bad: bool = False) -> bool:
         """Look for a newer version in the background. It is downloaded
         straight away in "auto" mode, or when install says the person asked."""
         self.update_checked = True
         self.install_when_ready = self.install_when_ready or install
-        return self.updater.start(token or self._update_token(),
+        return self.updater.start(self._update_token() if token is None else token,
                                   download=install or self.update_mode() == "auto",
                                   retry_bad=retry_bad)
 
@@ -4767,6 +4841,9 @@ class Popup:
                 self.set_message.set("Saved, but GitHub did not accept the token: see Version above."
                                      if found.get("kind") == "token" else
                                      "Saved, but the update check failed: see Version above.")
+            elif found.get("token_refused"):
+                self.set_message.set("Saved, but GitHub did not accept the token. Recast checks "
+                                     "without it: see Version above.")
             elif what == "current":
                 self.set_message.set(f"Saved. The token works, and version {VERSION} is the latest.")
             else:
@@ -4787,12 +4864,12 @@ class Popup:
             notes = self.update_available["notes"]
             return f"{mine}. Version {self.update_available['version']} is out" + \
                 (f": {notes}" if notes else ".")
-        if not self._update_token():
-            return f"{mine}. Updates are not set up on this PC: paste the update token, then Save."
         result = state.get("result")
         when = when_text(float(state.get("checked_at") or 0)) if state.get("checked_at") else ""
         if result == "current":
-            return f"{mine}, the latest. Checked {when}."
+            return f"{mine}, the latest. Checked {when}." + \
+                (" GitHub did not accept the update token, so the check was made without it."
+                 if state.get("token_refused") else "")
         if result == "bad":
             return (f"{mine}. Version {state.get('version')} did not start on this PC and was "
                     "undone. Recast waits for a newer one.")
@@ -4822,10 +4899,7 @@ class Popup:
         if self.update_ready:
             self.install_update()
             return
-        token = self.set_vars["update_token"].get().strip() or self._update_token()
-        if not token:
-            self.set_message.set("Paste the update token first. The README says how to make one.")
-            return
+        token = self.set_vars["update_token"].get().strip()
         bad = self.updater.state.get("result") == "bad"
         self.set_message.set("")
         self.check_updates(install=bool(self.update_available) or bad, token=token, retry_bad=bad)

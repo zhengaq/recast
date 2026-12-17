@@ -10,6 +10,21 @@ assert recast.WindowsPlatform().already_running() is True
 for text in ("hello", "帮我看看这个 bug，为什么 export 没反应 🙂", "line1\r\nline2", "x" * 50000):
     assert p.set_clipboard(text) is True
     assert p.get_clipboard() == text, (text[:20], (p.get_clipboard() or "")[:20])
+# Text that only passes through the clipboard is marked so that Windows keeps
+# it out of the clipboard history and the synced clipboard; a plain copy is not.
+marks = [recast._user32.RegisterClipboardFormatW(name) for name in recast._CLIPBOARD_PRIVATE]
+assert len(marks) == 3 and all(marks), marks
+has = lambda: [bool(recast._user32.IsClipboardFormatAvailable(mark)) for mark in marks]
+assert p.set_clipboard("passing through 帮我", private=True) is True
+assert p.get_clipboard() == "passing through 帮我" and has() == [True, True, True], has()
+recast._user32.OpenClipboard(None)
+for mark in marks[1:]:
+    block = recast._user32.GetClipboardData(mark)
+    assert block and ctypes.c_uint32.from_address(recast._kernel32.GlobalLock(block)).value == 0
+    recast._kernel32.GlobalUnlock(block)
+recast._user32.CloseClipboard()
+assert p.set_clipboard("a plain copy") is True and has() == [False, False, False], has()
+print("clipboard marks ok")
 seq = recast._user32.GetClipboardSequenceNumber()
 p.set_clipboard("again")
 assert recast._user32.GetClipboardSequenceNumber() != seq
