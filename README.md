@@ -54,6 +54,8 @@ API usage is billed to a Claude Console account, separately from a claude.ai pla
 
 If you selected text, only the selection is rewritten. With nothing selected, Recast takes everything in the box your cursor is in. You can edit the English before pressing Enter. If you press the hotkey with nothing to capture, type your thought in the popup instead; Enter then pastes the result where your cursor was.
 
+The rewrite is also on your clipboard as soon as it is ready (the status line says **Ready · copied**), so **Ctrl+V** pastes it anywhere, whether you press Enter, Esc or neither. Recast presses no key for this, so it works the same in every app and with every hotkey. What was on your clipboard before is replaced. If you would rather keep it, turn off **Copy the rewrite as soon as it is ready** under the gear: Recast then puts your earlier clipboard text back after each use, as it did before version 14.
+
 In terminals Recast never copies for you, because Ctrl+C interrupts programs there. Type in the popup instead. An editor's built-in terminal (VS Code, for example) cannot be told apart from the editor, so add the editor to `type_only_apps` in the config file if you use Recast there.
 
 ### Staying on top
@@ -155,7 +157,7 @@ From a terminal in this folder, `"Start Recast.bat" --status` says whether Recas
 
 ## Settings
 
-The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency, size and whether the window stays on top. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
+The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency, size, whether the rewrite is copied as soon as it is ready and whether the window stays on top. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
 
 Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings folder**). Restart Recast after editing it by hand.
 
@@ -165,9 +167,10 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 - `hotkey_voice`: the voice hotkey, `ctrl+alt+d` by default. `voice_model`: `accurate` or `fast`.
 - `claude_code_location`: `auto` (Windows first, then WSL), `windows` or `wsl`. Same as **Claude Code lives in** under the gear.
 - `wsl_distro`: the WSL distribution to use. Blank tries the installed ones, default first, skipping Docker's.
+- `auto_copy`: `true` (default) puts each rewrite on the clipboard as soon as it is ready. Same as **Copy the rewrite as soon as it is ready** under the gear.
 - `auto_insert`: replace the text as soon as the rewrite is ready, with no Enter.
 - `grab_whole_box_when_nothing_selected`: turn off to only ever rewrite a selection.
-- `restore_clipboard`: puts your previous clipboard text back after each use.
+- `restore_clipboard`: puts your previous clipboard text back after each use. With `auto_copy` on, that only happens when no rewrite arrived (you pressed Esc early, or there was an error).
 - `transparency`: `0` (solid, default), `1`, `2` or `3` (most see-through). Same as **Transparency** under the gear and Ctrl+T.
 - `size`: `100` (default) is the size Windows' display scaling gives; `85`, `115`, `130` and `150` are the other choices under the gear, and any whole number from 70 to 200 works here. Same as **Size** under the gear and Ctrl+plus / Ctrl+minus.
 - `always_on_top`: `true` (default) keeps the window above other windows; `false` lets them cover it. Same as the pin button.
@@ -177,7 +180,7 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 ## Good to know
 
 - Your text is sent to Anthropic to be rewritten. On this PC, Recast keeps your rewrites for 24 hours in `history.json` (see "History"); set **Keep history** to Off to keep nothing.
-- Your text travels through the Windows clipboard on its way in and out. When Recast pastes a rewrite for you, it marks it so that Windows keeps it out of the clipboard history (**Win+V**) and out of the clipboard synced to your other devices. Two copies are not marked, because they are ordinary copies: the one the other app makes when Recast collects your draft, and anything you copy yourself with **Copy**. If clipboard history or sync is on in Windows (Settings > System > Clipboard), those can be kept there, and synced to your Microsoft account.
+- Your text travels through the Windows clipboard on its way in and out. When Recast pastes a rewrite for you, or copies it as soon as it is ready, it marks it so that Windows keeps it out of the clipboard history (**Win+V**) and out of the clipboard synced to your other devices. Two copies are not marked, because they are ordinary copies: the one the other app makes when Recast collects your draft, and anything you copy yourself with **Copy**. If clipboard history or sync is on in Windows (Settings > System > Clipboard), those can be kept there, and synced to your Microsoft account.
 - With the default Claude Code option, Recast installs nothing beyond Python, unless you set up voice input. To remove everything: delete this folder (updates are downloaded into it and nowhere else), `%APPDATA%\Recast` and `%LOCALAPPDATA%\Recast`, and uninstall Python from Windows Settings if nothing else uses it.
 - When Claude Code runs inside WSL, your draft is piped straight to it and never written to disk there. Recast keeps only its fixed instructions in a private folder under `/tmp` in WSL. The Anthropic SDK is only installed if you choose the API key option.
 - An API key is stored in plain text in `config.json`. Leave it blank to use the `ANTHROPIC_API_KEY` environment variable or an `ant auth login` sign-in instead. If you use that sign-in and Claude Code later warns that its own login is expiring, run `/login` in Claude Code first; otherwise it can switch to the Console sign-in and bill that account.

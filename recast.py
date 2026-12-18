@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 13     # a whole number that only goes up; release.json carries the same one
+VERSION = 14     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -218,6 +218,9 @@ DEFAULTS = {
     "wsl_distro": "",
     # Skip the Enter press: replace the text as soon as the rewrite is ready.
     "auto_insert": False,
+    # Put each rewrite on the clipboard as soon as it is ready, so Ctrl+V
+    # pastes it anywhere. Your earlier clipboard text is then not put back.
+    "auto_copy": True,
     # With nothing selected, grab everything in the box you are typing in.
     "grab_whole_box_when_nothing_selected": True,
     # Longer captures are shown first instead of being sent straight away.
@@ -3378,6 +3381,7 @@ class Popup:
             "theme": tk.StringVar(value=cfg["theme"]),
             "transparency": tk.StringVar(value=str(transparency_level(cfg))),
             "size": tk.StringVar(value=str(size_percent(cfg))),
+            "auto_copy": tk.BooleanVar(value=bool(cfg.get("auto_copy", True))),
             "auto_insert": tk.BooleanVar(value=bool(cfg["auto_insert"])),
             "grab_all": tk.BooleanVar(value=bool(cfg["grab_whole_box_when_nothing_selected"])),
             "always_on_top": tk.BooleanVar(value=bool(cfg.get("always_on_top", True))),
@@ -3455,6 +3459,7 @@ class Popup:
         segmented("Transparency", "transparency", TRANSPARENCY_CHOICES,
                   command=self._preview_transparency)
         segmented("Size", "size", SIZE_CHOICES)
+        switch("Copy the rewrite as soon as it is ready", "auto_copy")
         switch("Insert as soon as the rewrite is ready, without Enter", "auto_insert")
         switch("With nothing selected, take everything in the box", "grab_all")
         switch("Keep this window on top of other windows", "always_on_top")
@@ -4612,7 +4617,7 @@ class Popup:
         if cached is not None:
             self._set_busy(False)
             self._set(self.result, cached)
-            self.status.set("Ready")
+            self.status.set(self._ready(cached))
             self.result.focus_set()
             return
         self._set(self.result, "")
@@ -4688,7 +4693,7 @@ class Popup:
                 self.cache[payload] = text
                 self.history.add(payload[0], str(self.cfg.get("model") or ""), payload[1], text,
                                  self.dictated)
-                self.status.set("Ready")
+                self.status.set(self._ready(text))
                 if self.insert_when_done or self.cfg.get("auto_insert"):
                     self.insert()
             elif what == "error":
@@ -4735,17 +4740,36 @@ class Popup:
                 return
         # No window to paste into: leave the rewrite on the clipboard.
         self.saved_clipboard = None
-        if not self.plat.set_clipboard(text):
+        self._to_clipboard(text)
+
+    def _to_clipboard(self, text: str, private: bool = False) -> bool:
+        """Put text on the clipboard, through Tk if Windows refuses."""
+        if self.plat.set_clipboard(text, private=private):
+            return True
+        try:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
+        except tk.TclError:
+            return False
+        return True
+
+    def _ready(self, text: str) -> str:
+        """A rewrite is ready: the words for the status line. With auto_copy
+        on, the rewrite also goes to the clipboard here, with no keys pressed.
+        It is marked like a paste, so Windows keeps it out of the clipboard
+        history and sync; the Copy button makes an ordinary copy. From then on
+        the rewrite is what the person expects Ctrl+V to give, so the text
+        that was there before the capture is not put back."""
+        if not self.cfg.get("auto_copy") or not self._to_clipboard(text, private=True):
+            return "Ready"
+        self.saved_clipboard = None
+        return "Ready · copied"
 
     def copy_result(self):
         text = self._get(self.result).strip()
         if not text:
             return
-        if not self.plat.set_clipboard(text):
-            self.root.clipboard_clear()
-            self.root.clipboard_append(text)
+        self._to_clipboard(text)
         self.saved_clipboard = None   # the user asked for this on the clipboard
         self.status.set("Copied")
 
@@ -5145,6 +5169,7 @@ class Popup:
             known = model in dict(MODEL_CHOICES)
             values["model"].set(model if known else "other")
             values["model_other"].set("" if known else model)
+            values["auto_copy"].set(bool(cfg.get("auto_copy", True)))
             values["auto_insert"].set(bool(cfg["auto_insert"]))
             values["grab_all"].set(bool(cfg["grab_whole_box_when_nothing_selected"]))
             values["always_on_top"].set(bool(cfg.get("always_on_top", True)))
@@ -5216,6 +5241,7 @@ class Popup:
             theme=values["theme"].get(),
             transparency=int(values["transparency"].get() or 0),
             size=int(values["size"].get() or 100),
+            auto_copy=values["auto_copy"].get(),
             auto_insert=values["auto_insert"].get(),
             grab_whole_box_when_nothing_selected=values["grab_all"].get(),
             always_on_top=values["always_on_top"].get(),

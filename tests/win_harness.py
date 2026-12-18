@@ -20,7 +20,7 @@ class Fake:
         text = DEEP if mode == "deep" else LIGHT
         for word in text.split(" "):
             if cancelled(): return
-            time.sleep(0.02)
+            time.sleep(float(os.environ.get("WORD_DELAY", "0.02")))   # set it higher for a slow answer
             yield word + " "
 
 if os.environ.get("REAL_BACKEND") != "1":      # set it to drive the real Claude Code backend

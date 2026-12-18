@@ -137,7 +137,8 @@ def run_steps():
 
     def step2():
         assert p._get(p.result) == LIGHT, repr(p._get(p.result))
-        assert p.status.get() == "Ready", p.status.get()
+        assert p.status.get() == "Ready · copied", p.status.get()
+        assert root.clipboard_get() == LIGHT, "the finished rewrite should be on the clipboard"
         assert not p.result_hint.winfo_ismapped()
         shot("2-light")
         # Model picker: one click switches the model and rewrites again with it.
@@ -160,12 +161,14 @@ def run_steps():
 
     def step4():
         assert p._get(p.notes).strip() == NOTES, repr(p._get(p.notes))
+        assert root.clipboard_get() == DEEP, "the notes must not replace the copied rewrite"
         shot("3-deep-notes")
         calls_before = len(Fake.calls)
         p.result.event_generate("<Tab>")   # back to light: served from cache
         root.update()
         assert p.mode.get() == "light" and p._get(p.result) == LIGHT
         assert len(Fake.calls) == calls_before, "cache miss"
+        assert root.clipboard_get() == LIGHT and p.status.get() == "Ready · copied"   # the one on screen
         p._set(p.source, "boom")
         p.source.focus_force()
         root.update()
@@ -334,7 +337,7 @@ def run_steps():
         calls = len(Fake.calls)
         shot("10b-from-history")
         p._rerun()                                # the stored answer is reused, Claude is not asked
-        assert len(Fake.calls) == calls and p.status.get() == "Ready"
+        assert len(Fake.calls) == calls and p.status.get() == "Ready · copied"
         # an entry past the limit disappears, on screen and on disk
         h.entries[0]["at"] -= 5 * 3600; first = h.entries[0]["source"]; count = len(h.entries)
         p._tend_history()
@@ -503,6 +506,56 @@ def run_steps():
         for bad in ("7", -1, "x", None, [2]):
             assert recast.transparency_level({"transparency": bad}) == 0
         p.cfg["transparency"] = 0; p._apply_alpha(); assert alpha() == 1.0
+        step23()
+
+    # ---- auto copy: a finished rewrite goes to the clipboard, and from then on
+    # the text that was there before is not put back
+    put_back = []
+
+    def clip(text):
+        root.clipboard_clear(); root.clipboard_append(text)
+
+    def step23():
+        assert recast.DEFAULTS["auto_copy"] is True and p.cfg["auto_copy"] is True
+        p.plat.set_clipboard = lambda text, private=False: put_back.append((text, private)) and False
+        p.hide(); clip("mine")
+        p.open_with("copy me", "deep"); p.saved_clipboard = "mine"   # as after a capture
+        assert p.busy and root.clipboard_get() == "mine"             # nothing is copied while it writes
+        root.after(2500, step23b)
+
+    def step23b():
+        assert p.status.get() == "Ready · copied" and root.clipboard_get() == DEEP, p.status.get()
+        assert put_back == [(DEEP, True)], put_back                  # marked like a paste
+        assert p.saved_clipboard is None
+        p.hide()
+        assert root.clipboard_get() == DEEP and put_back == [(DEEP, True)], "Esc put the old text back"
+        # closed before the rewrite arrives: nothing is copied and the old text is put back
+        del put_back[:]; clip("mine")
+        p.open_with("copy me too", "light"); p.saved_clipboard = "mine"
+        assert p.busy
+        p.hide()
+        assert put_back == [("mine", True)], put_back
+        root.after(2500, step23c)
+
+    def step23c():
+        assert root.clipboard_get() == "mine" and put_back == [("mine", True)], "a cancelled rewrite was copied"
+        # switched off under the gear: as before version 14
+        p.open_with("", "light"); p.toggle_settings(); root.update()
+        assert p.set_vars["auto_copy"].get() is True
+        shot("12-settings-auto-copy")
+        p.set_vars["auto_copy"].set(False); p.save_settings(); root.update()
+        assert recast.load_config()["auto_copy"] is False and p.cfg["auto_copy"] is False
+        del put_back[:]
+        p.hide(); p.open_with("leave my clipboard", "light"); p.saved_clipboard = "mine"
+        root.after(2500, step23d)
+
+    def step23d():
+        assert p.status.get() == "Ready" and p._get(p.result) == LIGHT, p.status.get()
+        assert root.clipboard_get() == "mine" and put_back == [] and p.saved_clipboard == "mine"
+        p.hide()
+        assert put_back == [("mine", True)], put_back                # put back on close, as before
+        p.open_with("", "light"); p._set(p.result, LIGHT); p.copy_result()
+        assert root.clipboard_get() == LIGHT and p.status.get() == "Copied"
         print("ui steps ok")
         p.quit()
 

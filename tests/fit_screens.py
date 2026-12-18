@@ -303,7 +303,7 @@ def mid_stream():
 def after_stream():
     p = ref["p"]
     assert not p.busy and p._get(p.result) == LONG, len(p._get(p.result))
-    assert p.status.get() == "Ready", p.status.get()
+    assert p.status.get() == "Ready · copied", p.status.get()
     inside("9-resized-mid-stream", shot=False)
     p.source.event_generate("<Control-Key-0>")
     Fake.slow = False
