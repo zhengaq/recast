@@ -1,10 +1,10 @@
 {
-  "version": 14,
-  "notes": "New: each rewrite is copied to your clipboard as soon as it is ready, so Ctrl+V pastes it anywhere. To keep your earlier clipboard text instead, turn this off under the gear.",
+  "version": 15,
+  "notes": "New: Recast can start with Windows, so you need not reopen it after a restart. Click the gear and turn on \"Start Recast when Windows starts\".",
   "files": {
     "recast.py": {
-      "sha256": "e20a32d6685c1ff9723db8a1d56ccaba8217c814c7ea4851c7b0d24b2751cc20",
-      "size": 255381
+      "sha256": "eebffa28313912cd1da83ec117379623f2d18f9536c3a02b80c70ce5d8820ec1",
+      "size": 262959
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "601fe01b07e6ed1c9b461d88556b2da4b128b72a3502068e87558c75b3aaf419",
-      "size": 21253
+      "sha256": "2d617ec76eeae8ccba16b0cb7d83cc4b8844fe7a69132f6cb455349d21f67e09",
+      "size": 22349
     }
   }
 }
