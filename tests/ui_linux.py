@@ -556,6 +556,53 @@ def run_steps():
         assert put_back == [("mine", True)], put_back                # put back on close, as before
         p.open_with("", "light"); p._set(p.result, LIGHT); p.copy_result()
         assert root.clipboard_get() == LIGHT and p.status.get() == "Copied"
+        step24()
+
+    # ---- starting with Windows: a switch under the gear that asks the platform,
+    # keeps nothing in the config, and says so when Windows refuses
+    def step24():
+        switch = [w for w in p.settings_page.winfo_children()
+                  if "text" in w.keys() and "when Windows starts" in str(w.cget("text"))]
+        assert len(switch) == 1 and p.plat.autostart() is False
+        p.toggle_settings(); root.update()
+        assert p.in_settings and p.set_vars["autostart"].get() is False
+        switch[0].invoke(); root.update()
+        shot("13-settings-start-with-windows")
+        p.save_settings(); root.update()
+        assert not p.in_settings and p.plat.autostart() is True
+        assert p.status.get() == "Recast will start with Windows", p.status.get()
+        assert "autostart" not in recast.load_config()
+        p.toggle_settings(); root.update()
+        assert p.set_vars["autostart"].get() is True          # read back from the platform
+        p.save_settings(); root.update()
+        assert p.plat.autostart() is True and p.status.get() == ""   # saved again: nothing to say
+        # Windows refuses: the page stays, says why, and the switch goes back
+        asked = []
+        p.plat.set_autostart = lambda on: asked.append(on) or "Windows said no."
+        p.toggle_settings(); root.update()
+        switch[0].invoke(); p.save_settings(); root.update()
+        assert asked == [False] and p.in_settings and p.set_vars["autostart"].get() is True
+        assert p.set_message.get() == "Saved, except for starting with Windows. Windows said no."
+        del p.plat.set_autostart
+        switch[0].invoke(); p.save_settings(); root.update()
+        assert not p.in_settings and p.plat.autostart() is False
+        assert p.status.get() == "Recast will no longer start with Windows"
+        # started by Windows where no tray icon can be had: the window opens after all
+        p.hide(); root.update()
+        p.started_by_windows("Running", "the hint")
+        assert p.visible and p.status.get() == "Running" and p.result_hint.cget("text") == "the hint"
+        # with an icon it stays closed, and only speaks up when a hotkey is taken
+        class Icon(recast.StubTray):
+            active, said = True, []
+            def notify(self, title, text): Icon.said.append((title, text))
+        p.hide(); root.update(); p.tray = Icon()
+        p.started_by_windows("Running", "the hint")
+        assert not p.visible and Icon.said == []
+        p.failed_hotkeys = ["light"]
+        p.started_by_windows("Hotkey unavailable", "Ctrl+Alt+Space is already used by another app.\nPick another.")
+        assert not p.visible and Icon.said == [
+            ("Recast: a hotkey is unavailable", "Ctrl+Alt+Space is already used by another app.")], Icon.said
+        p.failed_hotkeys = []; p.tray = recast.StubTray()
         print("ui steps ok")
         p.quit()
 

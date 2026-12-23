@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 14     # a whole number that only goes up; release.json carries the same one
+VERSION = 15     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -848,6 +848,18 @@ def make_backend(cfg: dict):
 # Platform layer: hotkeys, clipboard, keystrokes, window focus
 # --------------------------------------------------------------------------
 
+def windowless_python() -> Path:
+    """The Python that runs this copy, in the form that opens no console."""
+    exe = Path(sys.executable).with_name("pythonw.exe")
+    return exe if exe.exists() else Path(sys.executable)
+
+
+def startup_command() -> str:
+    """What Windows is asked to run when this person signs in: this copy of
+    Recast, told to stay in the notification area and open no window."""
+    return f'"{windowless_python()}" "{Path(__file__).resolve()}" --startup'
+
+
 class StubPlatform:
     """Used off Windows: the popup works as a small standalone window."""
 
@@ -898,6 +910,18 @@ class StubPlatform:
 
     def system_dark(self):
         return False
+
+    _autostart = False
+
+    def autostart(self):
+        return self._autostart
+
+    def set_autostart(self, on):
+        self._autostart = bool(on)
+        return ""
+
+    def tend_autostart(self):
+        pass
 
     def root_window(self, window_id):
         return window_id
@@ -1046,6 +1070,91 @@ if IS_WINDOWS:
                     return winreg.QueryValueEx(handle, "AppsUseLightTheme")[0] == 0
             except (OSError, ImportError):
                 return False
+
+        # ---- starting with Windows ------------------------------------
+        # One entry under this person's own "Run" key, the place Windows
+        # reads at sign-in. No administrator rights, nothing for other
+        # accounts, and Windows lists it under Startup apps (Task Manager, or
+        # Settings, Apps, Startup), where it can be switched off as well:
+        # Windows notes that in a second key and then skips the entry.
+        RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        RUN_HELD_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+        RUN_LIMIT = 260                 # Windows ignores a longer command line here
+
+        def _run_entry(self):
+            """The command Windows has for Recast, or None, and whether
+            Windows was told to skip it."""
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN_KEY) as handle:
+                    command = winreg.QueryValueEx(handle, APP)[0]
+            except OSError:
+                return None, False
+            held = False
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN_HELD_KEY) as handle:
+                    flag = winreg.QueryValueEx(handle, APP)[0]
+                    held = isinstance(flag, bytes) and bool(flag) and flag[0] % 2 == 1
+            except OSError:
+                pass
+            return str(command), held
+
+        def autostart(self) -> bool:
+            """True when Windows starts Recast as this person signs in."""
+            try:
+                command, held = self._run_entry()
+            except ImportError:
+                return False
+            return bool(command) and not held
+
+        def set_autostart(self, on: bool) -> str:
+            """Add or remove the entry. Returns "" when done, or a sentence
+            on why not."""
+            command = startup_command()
+            if on and len(command) > self.RUN_LIMIT:
+                return (f"Windows cannot start {APP} from a folder with a path this long. Move "
+                        f"the {APP} folder somewhere shorter, such as Documents\\{APP}.")
+            try:
+                import winreg
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.RUN_KEY) as handle:
+                    if on:
+                        winreg.SetValueEx(handle, APP, 0, winreg.REG_SZ, command)
+                    else:
+                        try:
+                            winreg.DeleteValue(handle, APP)
+                        except FileNotFoundError:
+                            pass
+                # A "switched off" note from Windows' own list would outlive
+                # the entry and silently win the next time: clear it.
+                try:
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN_HELD_KEY, 0,
+                                        winreg.KEY_SET_VALUE) as handle:
+                        winreg.DeleteValue(handle, APP)
+                except OSError:
+                    pass
+            except (OSError, ImportError) as exc:
+                return f"Windows did not accept the change to its startup list ({exc})."
+            return ""
+
+        def tend_autostart(self):
+            """At every start: if the entry names a Python or a Recast folder
+            that is gone (Python was replaced, the folder was moved), point
+            it at this copy. An entry whose files are all there is left
+            alone, and so is the choice to have Windows skip it."""
+            try:
+                command, _ = self._run_entry()
+                if not command or command == startup_command():
+                    return
+                named = re.findall(r'"([^"]+)"', command)
+                if len(named) >= 2 and all(Path(name).exists() for name in named[:2]):
+                    return
+                if len(startup_command()) <= self.RUN_LIMIT:
+                    import winreg
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN_KEY, 0,
+                                        winreg.KEY_SET_VALUE) as handle:
+                        winreg.SetValueEx(handle, APP, 0, winreg.REG_SZ, startup_command())
+            except (OSError, ImportError):
+                pass
 
         def root_window(self, window_id):
             """The top-level window that owns a Tk widget id."""
@@ -2232,6 +2341,9 @@ class StubTray:
     def notify(self, title, text):
         pass
 
+    def retry(self):
+        pass
+
     def stop(self):
         pass
 
@@ -2555,7 +2667,16 @@ if IS_WINDOWS:
 
         def _add(self):
             data = self._data(0x1 | 0x2 | 0x4)             # NIF_MESSAGE | NIF_ICON | NIF_TIP
-            self.active = bool(_shell32.Shell_NotifyIconW(0, ctypes.byref(data)))   # NIM_ADD
+            # Adding fails when the icon is already there; changing it then
+            # tells whether it is.
+            self.active = bool(_shell32.Shell_NotifyIconW(0, ctypes.byref(data))      # NIM_ADD
+                               or _shell32.Shell_NotifyIconW(1, ctypes.byref(data)))  # NIM_MODIFY
+
+        def retry(self):
+            """Try again to show the icon, for when the taskbar was not there
+            yet. Safe from any thread."""
+            if self.hwnd and not self.active:
+                self._add()
 
         def update(self):
             """Refresh the tooltip and the icon colour. Safe from any thread."""
@@ -2875,11 +2996,9 @@ def restore_previous() -> bool:
 
 def spawn_recast(*args: str):
     """Start Recast with no console window; returns the process."""
-    exe = Path(sys.executable).with_name("pythonw.exe")
-    if not exe.exists():
-        exe = Path(sys.executable)
     flags = 0x00000008 | 0x00000200 if IS_WINDOWS else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-    return subprocess.Popen([str(exe), str(Path(__file__).resolve()), *args], creationflags=flags,
+    return subprocess.Popen([str(windowless_python()), str(Path(__file__).resolve()), *args],
+                            creationflags=flags,
                             close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
 
@@ -3096,6 +3215,7 @@ class Popup:
         self.install_when_ready = False
         self.token_check = False      # Settings is waiting to hear if the token works
         self.update_checked = False   # looked once since this start
+        self.update_not_before = 0.0  # no look before this time (the network may not be up)
         self.handover = 0             # the version to start once this one has quit
         self.hidden_at = time.time()
         self._hint_text, self._hinting, self._status_before = "", False, ""
@@ -3385,6 +3505,8 @@ class Popup:
             "auto_insert": tk.BooleanVar(value=bool(cfg["auto_insert"])),
             "grab_all": tk.BooleanVar(value=bool(cfg["grab_whole_box_when_nothing_selected"])),
             "always_on_top": tk.BooleanVar(value=bool(cfg.get("always_on_top", True))),
+            # Not kept in the config: Windows' own startup list is the answer.
+            "autostart": tk.BooleanVar(value=False),
             "updates": tk.StringVar(value=self.update_mode()),
             "update_token": tk.StringVar(value=cfg.get("update_token", "")),
         }
@@ -3463,6 +3585,7 @@ class Popup:
         switch("Insert as soon as the rewrite is ready, without Enter", "auto_insert")
         switch("With nothing selected, take everything in the box", "grab_all")
         switch("Keep this window on top of other windows", "always_on_top")
+        switch(f"Start {APP} when Windows starts", "autostart")
 
         self.process_var = tk.StringVar(value="")
         ttk.Label(outer, textvariable=self.process_var, style="Muted.TLabel",
@@ -4811,7 +4934,7 @@ class Popup:
         if self.update_ready:
             if self._update_idle():
                 self.install_update()
-        elif self.update_mode() != "off":
+        elif self.update_mode() != "off" and time.time() >= self.update_not_before:
             since = time.time() - float(self.updater.state.get("checked_at") or 0)
             if not self.update_checked or not 0 <= since < UPDATE_EVERY:
                 self.check_updates()
@@ -4978,6 +5101,20 @@ class Popup:
                                            encoding="utf-8")
         except OSError:
             log_error("update: could not write " + str(started_note_path()))
+
+    def started_by_windows(self, note: str, hint: str, tries: int = 20):
+        """Windows started Recast at sign-in: stay in the notification area
+        and open no window. This early the taskbar may not be there yet, so
+        the icon gets a minute to appear. Without one the window opens after
+        all: Recast should never run where it cannot be seen."""
+        if self.tray.active:
+            if self.failed_hotkeys:
+                self.tray.notify(f"{APP}: a hotkey is unavailable", hint.split("\n")[0])
+        elif tries > 0 and IS_WINDOWS:
+            self.tray.retry()
+            self.root.after(3000, lambda: self.started_by_windows(note, hint, tries - 1))
+        elif not self.visible:
+            self.open_with("", "light", note=note, hint=hint)
 
     # ---- staying on top --------------------------------------------------------
     def _in_front(self) -> bool:
@@ -5173,6 +5310,7 @@ class Popup:
             values["auto_insert"].set(bool(cfg["auto_insert"]))
             values["grab_all"].set(bool(cfg["grab_whole_box_when_nothing_selected"]))
             values["always_on_top"].set(bool(cfg.get("always_on_top", True)))
+            values["autostart"].set(bool(self.plat.autostart()))
             values["updates"].set(self.update_mode())
             values["update_token"].set(str(cfg.get("update_token") or ""))
             self.set_message.set("")
@@ -5250,6 +5388,15 @@ class Popup:
         )
         new_token = cfg["update_token"] and cfg["update_token"] != self._update_token()
         failed = self.apply_config(cfg)
+        autostart, said = bool(values["autostart"].get()), ""
+        if autostart != bool(self.plat.autostart()):
+            trouble = self.plat.set_autostart(autostart)
+            if trouble:
+                values["autostart"].set(not autostart)
+                self.set_message.set("Saved, except for starting with Windows. " + trouble)
+                return
+            said = (f"{APP} will start with Windows" if autostart
+                    else f"{APP} will no longer start with Windows")
         if failed:
             taken = " and ".join(pretty_hotkey(cfg[f"hotkey_{name}"]) for name in failed)
             self.set_message.set(f"Saved, but {taken} is already used by another app. "
@@ -5266,6 +5413,7 @@ class Popup:
             self.set_message.set("Saved. Asking GitHub whether the update token works")
             return
         self.toggle_settings()
+        self.status.set(said)
 
     def apply_config(self, cfg: dict) -> list:
         """Save cfg, rebuild the backend and re-register hotkeys. Returns
@@ -5391,7 +5539,10 @@ def run(after_update: int = 0, update_failed: int = 0):
         except (AttributeError, OSError):
             pass
     platform = make_platform()
+    startup = "--startup" in sys.argv[1:]       # Windows started this copy at sign-in
     if platform.already_running():
+        if startup:
+            return
         # Starting Recast again opens the copy that is already running. It
         # may still be starting up, so give its hidden window a moment.
         for _ in range(30):
@@ -5411,6 +5562,9 @@ def run(after_update: int = 0, update_failed: int = 0):
     if IS_WINDOWS:
         write_pid_file()
         popup.start_tray()
+    platform.tend_autostart()
+    if startup:
+        popup.update_not_before = time.time() + 90
 
     def on_callback_error(exc_type, exc, trace):
         import traceback
@@ -5431,11 +5585,16 @@ def run(after_update: int = 0, update_failed: int = 0):
         if popup.tray.active:
             hint += (f"\n\nClosing this window leaves {APP} running. Its icon stays in the "
                      "notification area, where you can pause or quit it.")
+        if not platform.autostart():
+            hint += (f"\n\nTo have {APP} start with Windows, click the gear and turn on "
+                     f"\"Start {APP} when Windows starts\".")
     else:
         note, hint = "", "Hotkeys need Windows. Type above, then press Enter."
     title, text = popup.after_restart(after_update, update_failed)
     if title and popup.tray.active and not failed:
         popup.tray.notify(title, text)      # an update restarted it: stay out of the way
+    elif startup and not title:
+        popup.started_by_windows(note, hint)
     else:
         popup.open_with("", "light", note=note, hint=f"{title}. {text}\n\n{hint}" if title else hint)
     popup.refresh_account()      # says who is signed in, or offers to sign in

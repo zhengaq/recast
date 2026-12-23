@@ -18,9 +18,16 @@ When Recast starts it asks Claude Code who is signed in and shows it at the top 
 
 The gear shows the account and plan at any time, with **Switch account** to sign in as someone else.
 
-To start Recast with Windows, press Win+R, type `shell:startup`, and put a shortcut to **Start Recast.bat** in the folder that opens.
-
 Windows may show a security warning the first time, as it does for any script that came from a download. **Start Recast.bat** is a short text file you can open in Notepad to read. Choose **Run**, or **More info** and then **Run anyway**.
+
+### Starting with Windows
+
+Click the gear, turn on **Start Recast when Windows starts**, and Save. From then on Recast is running whenever you are signed in to Windows, with no need to open it after a restart. It starts quietly: no window opens, only the tray icon appears, and the hotkeys work. It is off until you turn it on, on each PC.
+
+- The switch adds one entry for your Windows account, under the registry key Windows reads at sign-in (`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`). It needs no administrator rights and installs nothing. Turning the switch off removes the entry.
+- Windows shows the entry under **Startup apps** (Task Manager, or Settings > Apps > Startup), most likely as **Python** for the reason given under "In Task Manager". Switching it off there works too, and the gear then shows the switch as off.
+- The entry names this folder and this PC's Python. If you move the folder or replace Python, start Recast once with **Start Recast.bat** and it corrects the entry.
+- If a hotkey is taken by another app at that moment, the tray icon says so in a bubble.
 
 ### Why not WSL or Docker for Recast itself
 
@@ -157,7 +164,7 @@ From a terminal in this folder, `"Start Recast.bat" --status` says whether Recas
 
 ## Settings
 
-The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency, size, whether the rewrite is copied as soon as it is ready and whether the window stays on top. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
+The gear in the popup covers the account, the model and how hard it thinks, where Claude Code lives, hotkeys, the voice model, appearance (light, dark, or follow Windows), transparency, size, whether the rewrite is copied as soon as it is ready, whether the window stays on top and whether Recast starts with Windows. **Updates** at the bottom opens the page for updates (see "Updates"). **Quit Recast** is there too. Drag the popup by its top row to move it.
 
 Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings folder**). Restart Recast after editing it by hand.
 
@@ -181,7 +188,7 @@ Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings
 
 - Your text is sent to Anthropic to be rewritten. On this PC, Recast keeps your rewrites for 24 hours in `history.json` (see "History"); set **Keep history** to Off to keep nothing.
 - Your text travels through the Windows clipboard on its way in and out. When Recast pastes a rewrite for you, or copies it as soon as it is ready, it marks it so that Windows keeps it out of the clipboard history (**Win+V**) and out of the clipboard synced to your other devices. Two copies are not marked, because they are ordinary copies: the one the other app makes when Recast collects your draft, and anything you copy yourself with **Copy**. If clipboard history or sync is on in Windows (Settings > System > Clipboard), those can be kept there, and synced to your Microsoft account.
-- With the default Claude Code option, Recast installs nothing beyond Python, unless you set up voice input. To remove everything: delete this folder (updates are downloaded into it and nowhere else), `%APPDATA%\Recast` and `%LOCALAPPDATA%\Recast`, and uninstall Python from Windows Settings if nothing else uses it.
+- With the default Claude Code option, Recast installs nothing beyond Python, unless you set up voice input. To remove everything: turn off **Start Recast when Windows starts** under the gear if you turned it on, then delete this folder (updates are downloaded into it and nowhere else), `%APPDATA%\Recast` and `%LOCALAPPDATA%\Recast`, and uninstall Python from Windows Settings if nothing else uses it.
 - When Claude Code runs inside WSL, your draft is piped straight to it and never written to disk there. Recast keeps only its fixed instructions in a private folder under `/tmp` in WSL. The Anthropic SDK is only installed if you choose the API key option.
 - An API key is stored in plain text in `config.json`. Leave it blank to use the `ANTHROPIC_API_KEY` environment variable or an `ant auth login` sign-in instead. If you use that sign-in and Claude Code later warns that its own login is expiring, run `/login` in Claude Code first; otherwise it can switch to the Console sign-in and bill that account.
 - With an API key, if Claude declines a request for policy reasons, the API retries it on another model automatically (server-side fallback, a beta feature).

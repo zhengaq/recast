@@ -73,7 +73,7 @@ class Spy(Real):
                      level=round(getattr(self.recorder, "level", 0.0), 2),
                      last_user=getattr(Fake, "last_user", ""),
                      process=self.process_var.get() if self.in_settings else "",
-                     pinned=self.pinned,
+                     pinned=self.pinned, autostart=bool(self.plat.autostart()),
                      focus=str(self.root.focus_get()),
                      alpha=layered_alpha(self._own_hwnd()), see_through=recast.transparency_level(self.cfg),
                      topmost=bool(ctypes.windll.user32.GetWindowLongW(
@@ -82,6 +82,14 @@ class Spy(Real):
         if os.path.exists(press):                 # an outside driver clicks the pin
             os.remove(press)
             self.pin_button.invoke()
+        press = os.path.join(os.path.dirname(STATE), "press_autostart")
+        if os.path.exists(press):                 # an outside driver flips the switch under the gear and saves
+            os.remove(press)
+            self._on_tray("settings")
+            for child in self.settings_page.winfo_children():
+                if "text" in child.keys() and "when Windows starts" in str(child.cget("text")):
+                    child.invoke()
+            self.save_settings()
         if os.path.exists(os.path.join(os.path.dirname(STATE), "hang")):   # play dead
             os.remove(os.path.join(os.path.dirname(STATE), "hang"))
             time.sleep(600)

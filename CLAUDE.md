@@ -34,6 +34,8 @@ The version being replaced starts the new one and watches it, so two things are 
 - the `--after-update N` argument, with which the old version starts the new one;
 - the file `%APPDATA%\Recast\update-ok.json` with `{"version": <new version>}`, which the new version writes a few seconds after it is up.
 
+A copy set to start with Windows has `"<pythonw.exe>" "<recast.py>" --startup` in that PC's registry (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `Recast`). Keep `--startup` meaning "start with the tray icon only", and keep the program in `recast.py`, or those PCs stop starting it.
+
 Also keep `--self-check <file>` writing `Recast <version>` to that file and exiting with 0, and keep `release.json` in the shape `read_manifest` accepts. Only top-level `.py`, `.bat`, `.md` and `.txt` files can be shipped; add a new one to `SHIPPED` in `tools/release.py`.
 
 The logo is `assets/logo.svg` (`logo-mark.svg` is the same without the tile). The tray icon is that drawing again in code, `icon_pixels` in `recast.py`, because Recast has no SVG reader: change the two together. `assets/` is not shipped to PCs.
@@ -46,6 +48,6 @@ All in `tests/`. They need Linux with `python3-tk`, `xvfb`, `openbox`, `xdotool`
 
 - Updates: `test_update.py <repo> <scratch>` (the updater against `fake_github.py`), `update_ui.py <repo> <scratch> <shots> [light|dark]` (the Updates page in Settings, ends with a real install), `update_linux.sh <repo> good|crash|hang|ask|fresh` and `update_wine.sh <repo> good|crash|hang|ask|fresh` (a whole update with real processes, including the roll back). Run them one at a time: they find their processes by name.
 - Screens: `fit_linux.sh <repo> [shots]` runs `fit_screens.py` on 17 screens (1024x768 to 4K, 100% to 225% scaling) and fails if any view leaves the screen; `fit_wine.sh <repo>` checks the same on the Windows path, with the work area Windows reports. Run it after any change to the layout, to Settings rows or to fonts.
-- Everything else: `test_core.py`, `test_claude_code.py`, `test_wsl.py`, `test_voice.py`, `ui_linux.py`, and the `*_wine.sh` scripts for the Windows path (hotkeys, tray, pin, transparency, voice, auto copy in `copy_wine.sh`, the start script).
+- Everything else: `test_core.py`, `test_claude_code.py`, `test_wsl.py`, `test_voice.py`, `ui_linux.py`, and the `*_wine.sh` scripts for the Windows path (hotkeys, tray, pin, transparency, voice, auto copy in `copy_wine.sh`, starting with Windows in `startup_wine.sh <repo>`, the start script).
 
 Recast itself only runs on Windows; never on WSL or in a container.
