@@ -111,7 +111,7 @@ print("opus path:", path, "| beta header:", headers.get("anthropic-beta"), "| fa
       "| output_config:", body.get("output_config"), "| stream:", body.get("stream"), "| max_tokens:", body["max_tokens"])
 assert body["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in headers.get("anthropic-beta", "")
 assert body["output_config"] == {"effort": "medium"} and body["system"] == recast.PROMPT_LIGHT
-assert body["model"] == "claude-opus-5-5", body["model"]      # "opus" is spelled out for the API
+assert body["model"] == "claude-opus-5-6", body["model"]      # the default is Opus 5.6 by its full name
 assert body["messages"] == [{"role": "user", "content": "<draft>\n帮我看看这个\n</draft>"}]
 assert "thinking" not in body and "temperature" not in body
 
@@ -122,6 +122,34 @@ assert body["model"] == "claude-haiku-5-5" and body["output_config"] == {"effort
 assert run(dict(base, model="claude-sonnet-5")) and seen[-1][2]["model"] == "claude-sonnet-5"
 print("haiku path:", path, "| beta header:", headers.get("anthropic-beta"), "| fallbacks:", body.get("fallbacks"))
 assert "fallbacks" not in body and headers.get("anthropic-beta") is None
+
+# The three models in the window, and the short names that can still be typed.
+assert [value for value, _ in recast.MODEL_CHOICES] == ["sonnet", "claude-opus-5-5", "claude-opus-5-6"]
+assert [recast.model_label(value) for value, _ in recast.MODEL_CHOICES] == ["Sonnet", "Opus 5.5", "Opus 5.6"]
+assert recast.model_label("haiku") == "Haiku" and recast.model_label("opus") == "Opus"
+assert recast.model_label("claude-opus-5") == "claude-opus-5"
+for chosen, sent in (("sonnet", "claude-sonnet-5-6"), ("claude-opus-5-5", "claude-opus-5-5"),
+                     ("claude-opus-5-6", "claude-opus-5-6"), ("opus", "claude-opus-5-6"),
+                     ("Opus 5.5", "claude-opus-5-5"), ("opus5.6", "claude-opus-5-6")):
+    assert run(dict(base, model=chosen)) == "Could you take a look at this?"
+    path, headers, body = seen[-1]
+    assert body["model"] == sent, (chosen, body["model"])
+    assert body["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in headers.get("anthropic-beta", "")
+print("window models reach the API as:", "sonnet -> claude-sonnet-5-6, claude-opus-5-5, claude-opus-5-6")
+# A saved "opus" from version 15 or earlier becomes Opus 5.6; other saved names are kept.
+def stored_model(**stored):
+    recast.config_path().write_text(json.dumps(stored), encoding="utf-8")
+    loaded = recast.load_config()
+    recast.config_path().unlink()
+    return loaded["model"], loaded["config_version"]
+assert stored_model(config_version=2, model="opus") == ("claude-opus-5-6", 3)
+assert stored_model(model="Opus") == ("claude-opus-5-6", 3)
+assert stored_model(config_version=3, model="opus") == ("opus", 3)          # typed under Other later: kept
+assert stored_model(config_version=2, model="haiku") == ("haiku", 3)
+assert stored_model(config_version=2, model="sonnet") == ("sonnet", 3)
+assert stored_model(config_version=2, model="claude-opus-5-5") == ("claude-opus-5-5", 3)
+assert stored_model(config_version=2) == ("claude-opus-5-6", 3)
+print("saved model from an older version: opus -> claude-opus-5-6, others kept")
 
 assert run(base, "deep") and seen[-1][2]["system"] == recast.PROMPT_DEEP
 

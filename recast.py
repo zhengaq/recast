@@ -38,7 +38,7 @@ from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 APP = "Recast"
-VERSION = 15     # a whole number that only goes up; release.json carries the same one
+VERSION = 16     # a whole number that only goes up; release.json carries the same one
 IS_WINDOWS = sys.platform == "win32"
 
 # --------------------------------------------------------------------------
@@ -189,7 +189,7 @@ def explain_message(source: str, rewrite: str) -> str:
 # Config
 # --------------------------------------------------------------------------
 
-CONFIG_VERSION = 2
+CONFIG_VERSION = 3
 
 DEFAULTS = {
     "config_version": CONFIG_VERSION,
@@ -206,9 +206,10 @@ DEFAULTS = {
     "backend": "claude_code",
     # Leave blank to use the ANTHROPIC_API_KEY environment variable.
     "api_key": "",
-    # "haiku", "sonnet" or "opus" (always the latest of each), or any other
-    # model name that Claude Code or the API accepts, such as "fable".
-    "model": "opus",
+    # "sonnet" (always the latest Sonnet), "claude-opus-5-5" or
+    # "claude-opus-5-6", or any other model name that Claude Code or the API
+    # accepts, such as "opus" (always the latest Opus), "haiku" or "fable".
+    "model": "claude-opus-5-6",
     # How hard the model thinks: "low", "medium" or "high".
     "effort": "medium",
     # Where Claude Code lives: "auto" looks on Windows first and then inside
@@ -263,15 +264,21 @@ DEFAULTS = {
 }
 
 
-MODEL_CHOICES = (("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus"))
+# The models offered in the window: the latest Sonnet, and the two newest Opus
+# versions by their full names, so each stays the version its label says.
+MODEL_CHOICES = (("sonnet", "Sonnet"), ("claude-opus-5-5", "Opus 5.5"),
+                 ("claude-opus-5-6", "Opus 5.6"))
+MODEL_CHOICE_TEXT = "Sonnet, Opus 5.5 or Opus 5.6"
 EFFORT_CHOICES = (("low", "Low"), ("medium", "Medium"), ("high", "High"))
-# What the three short names mean to the API. Claude Code resolves them itself.
-API_MODEL_IDS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5",
-                 "opus": "claude-opus-5-5"}
+# Short names that mean "the latest of its kind". They can still be typed under
+# Other. This is what they mean to the API; Claude Code resolves them itself.
+API_MODEL_IDS = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-6",
+                 "opus": "claude-opus-5-6"}
+_SHORT_MODEL_LABELS = {"haiku": "Haiku", "sonnet": "Sonnet", "opus": "Opus", "fable": "Fable"}
 
 
 def model_label(name: str) -> str:
-    return dict(MODEL_CHOICES).get(name, name)
+    return dict(MODEL_CHOICES).get(name) or _SHORT_MODEL_LABELS.get(name, name)
 
 
 def normalize_model(name: str) -> str:
@@ -279,7 +286,7 @@ def normalize_model(name: str) -> str:
     "Opus 5.5" becomes "claude-opus-5-5". Anything else is kept as typed."""
     name = " ".join(str(name or "").split())
     low = name.lower()
-    if low in dict(MODEL_CHOICES) or low == "fable":
+    if low in dict(MODEL_CHOICES) or low in _SHORT_MODEL_LABELS:
         return low
     match = re.fullmatch(r"(?:claude[- ]?)?(opus|sonnet|haiku|fable)[- ]?(\d+)(?:[.-](\d+))?", low)
     if match:
@@ -307,6 +314,11 @@ def load_config() -> dict:
                 # Version 1 kept separate model and effort settings per backend;
                 # its "effort" was the old default, not a choice. Start from the new one.
                 stored.pop("effort", None)
+            if int(stored.get("config_version") or 1) < 3 \
+                    and str(stored.get("model") or "").strip().lower() == "opus":
+                # Until version 15 the window offered "opus", the latest Opus.
+                # It now offers Opus 5.5 and 5.6 by name; the latest is 5.6.
+                stored["model"] = "claude-opus-5-6"
             cfg.update({k: v for k, v in stored.items() if k in DEFAULTS})
             cfg["config_version"] = CONFIG_VERSION
     except FileNotFoundError:
@@ -384,7 +396,8 @@ class ClaudeCodeMissing(RecastError):
 
 
 # Models for which the API can re-run a declined request on another model.
-_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
+_FALLBACK_MODELS = {"claude-opus-5-6", "claude-opus-5-5", "claude-opus-5",
+                    "claude-sonnet-5-6", "claude-sonnet-5-5",
                     "claude-fable-5-2", "claude-fable-5-1"}
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -742,7 +755,10 @@ class ClaudeCodeBackend:
                                        "Claude Code said: " + error[:300])
                 if "model" in error.lower():
                     error += ("\n\nThe model is set to '" + str(self.cfg.get("model")) + "'. "
-                              "Pick Haiku, Sonnet or Opus below, or fix the name in Settings.")
+                              "Pick " + MODEL_CHOICE_TEXT + " below, or fix the name in Settings.")
+                    if self.cfg.get("model") == "claude-opus-5-6":
+                        error += (" Opus 5.6 needs Claude Code 2.1.354 or later; "
+                                  "\"claude update\" brings it up to date.")
                 raise RecastError("Claude Code: " + error[:500])
             if not streamed:
                 if isinstance(final, str) and final.strip():
@@ -3406,14 +3422,15 @@ class Popup:
         self.result_hint.bind("<Button-1>", lambda e: self.result.focus_set())
 
     def _fill_model_track(self):
-        """Haiku, Sonnet, Opus, plus the name from Settings if it is another one."""
+        """Sonnet, Opus 5.5, Opus 5.6, plus the name from Settings if it is another one."""
         for child in self.model_track.winfo_children():
             child.destroy()
         current = str(self.cfg.get("model") or DEFAULTS["model"])
         self.model_var.set(current)
         choices = list(MODEL_CHOICES)
         if current not in dict(MODEL_CHOICES):
-            choices.append((current, current if len(current) <= 16 else current[:15] + "…"))
+            shown = model_label(current)
+            choices.append((current, shown if len(shown) <= 16 else shown[:15] + "…"))
         for value, label in choices:
             ttk.Radiobutton(self.model_track, text=label, value=value, variable=self.model_var,
                             takefocus=False, style="Model.TRadiobutton",
@@ -5362,7 +5379,7 @@ class Popup:
         if model == "other":
             model = normalize_model(values["model_other"].get())
             if not model:
-                self.set_message.set("Type the model name, or pick Haiku, Sonnet or Opus.")
+                self.set_message.set("Type the model name, or pick " + MODEL_CHOICE_TEXT + ".")
                 return
         cfg = dict(self.cfg)
         cfg.update(

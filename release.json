@@ -1,10 +1,10 @@
 {
-  "version": 15,
-  "notes": "New: Recast can start with Windows, so you need not reopen it after a restart. Click the gear and turn on \"Start Recast when Windows starts\".",
+  "version": 16,
+  "notes": "The model picker now offers Sonnet, Opus 5.5 and Opus 5.6, so you can try the same draft on both Opus versions. Opus 5.6 is the default; Haiku moved under Other in Settings.",
   "files": {
     "recast.py": {
-      "sha256": "eebffa28313912cd1da83ec117379623f2d18f9536c3a02b80c70ce5d8820ec1",
-      "size": 262959
+      "sha256": "790373bc5eb59cc2d373f84bd238fb680fb7300ca9c87266dfddd01797988de1",
+      "size": 264194
     },
     "Start Recast.bat": {
       "sha256": "f9ddd4995e88881353859782b7c7c8cc373dc2dd6cccef99b2df0fbf6384b872",
@@ -15,8 +15,8 @@
       "size": 115
     },
     "README.md": {
-      "sha256": "2d617ec76eeae8ccba16b0cb7d83cc4b8844fe7a69132f6cb455349d21f67e09",
-      "size": 22349
+      "sha256": "49dcfa34ee7a2014869d1720df56aa9e1705ed72c234061e9269693f28f2b32f",
+      "size": 22644
     }
   }
 }
