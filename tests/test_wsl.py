@@ -25,7 +25,7 @@ assert last("in")["prompt"] == draft.replace("\r\n", "\n"), last("in")["prompt"]
 assert last("in")["system_len"] == len(recast.PROMPT_LIGHT) + 1   # heredoc adds the final newline
 args = last("args")
 assert args[args.index("--tools") + 1] == "" and args[args.index("--effort") + 1] == "medium"
-assert args[args.index("--model") + 1] == "opus"
+assert args[args.index("--model") + 1] == "claude-opus-5-6"
 print("script ok; args:", [a if "tmp" not in a else "<file>" for a in args])
 
 nasty = "Keep $PATH, `ls`, $(id), 'q', \"dq\", \\ and\nEOF\n  indented\n\ttab\n中文"

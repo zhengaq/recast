@@ -8,7 +8,7 @@ AUTH = "/tmp/fakecc/auth.json"; os.environ["FAKE_AUTH_FILE"] = AUTH
 def signed(flag): json.dump({"loggedIn": flag, "email": "tester@example.com", "subscriptionType": "max"}, open(AUTH, "w"))
 signed(True)
 cfg = dict(recast.DEFAULTS)
-assert cfg["backend"] == "claude_code" and cfg["model"] == "opus" and cfg["effort"] == "medium"
+assert cfg["backend"] == "claude_code" and cfg["model"] == "claude-opus-5-6" and cfg["effort"] == "medium"
 b = recast.make_backend(cfg)
 assert isinstance(b, recast.ClaudeCodeBackend)
 run = lambda backend=b: list(backend.stream(recast.PROMPT_LIGHT, recast.draft_message("帮我看看这个"), "light", lambda: False))
@@ -18,10 +18,10 @@ args = json.load(open("/tmp/fakecc/last_args.json")); sent = json.load(open("/tm
 print("args:", [a if "tmp" not in a else "<file>" for a in args])
 assert sent["prompt"] == "<draft>\n帮我看看这个\n</draft>" and sent["system_len"] == len(recast.PROMPT_LIGHT)
 assert args[args.index("--tools") + 1] == "" and args[args.index("--effort") + 1] == "medium"
-assert args[args.index("--model") + 1] == "opus"
+assert args[args.index("--model") + 1] == "claude-opus-5-6"
 
 # model choice reaches the CLI; a wrong name comes back as a readable error
-for model in ("haiku", "sonnet", "claude-opus-5-5"):
+for model in ("sonnet", "claude-opus-5-5", "claude-opus-5-6", "opus", "haiku"):
     assert run(recast.make_backend(dict(cfg, model=model, effort="low")))
     args = json.load(open("/tmp/fakecc/last_args.json"))
     assert args[args.index("--model") + 1] == model and args[args.index("--effort") + 1] == "low"
@@ -29,7 +29,7 @@ assert run(recast.make_backend(dict(cfg, model="opus5.5")))       # a loosely ty
 args = json.load(open("/tmp/fakecc/last_args.json")); assert args[args.index("--model") + 1] == "claude-opus-5-5"
 try: run(recast.make_backend(dict(cfg, model="gpt-9"))); raise AssertionError
 except recast.RecastError as e:
-    assert "gpt-9" in str(e) and "Haiku, Sonnet or Opus" in str(e) and e.action == ""
+    assert "gpt-9" in str(e) and "Sonnet, Opus 5.5 or Opus 5.6" in str(e) and "2.1.354" not in str(e) and e.action == ""
     print("bad model:", str(e).replace("\n", " | "))
 
 os.environ["FAKE_MODE"] = "final-only"

@@ -142,7 +142,16 @@ def run_steps():
         assert not p.result_hint.winfo_ismapped()
         shot("2-light")
         # Model picker: one click switches the model and rewrites again with it.
-        assert p.model_var.get() == "opus" and Fake.calls[-1][3] == "opus"
+        assert p.model_var.get() == "claude-opus-5-6" and Fake.calls[-1][3] == "claude-opus-5-6"
+        assert [w.cget("text") for w in p.model_track.winfo_children()] == ["Sonnet", "Opus 5.5", "Opus 5.6"]
+        older = [w for w in p.model_track.winfo_children() if w.cget("text") == "Opus 5.5"][0]
+        older.invoke()
+        assert p.cfg["model"] == "claude-opus-5-5" and recast.load_config()["model"] == "claude-opus-5-5" and p.busy
+        root.after(1800, step2a)
+
+    def step2a():
+        assert Fake.calls[-1][3] == "claude-opus-5-5" and p._get(p.result) == LIGHT
+        shot("2a-opus-5-5")
         sonnet = [w for w in p.model_track.winfo_children() if w.cget("text") == "Sonnet"][0]
         sonnet.invoke()
         assert p.cfg["model"] == "sonnet" and recast.load_config()["model"] == "sonnet" and p.busy
@@ -200,7 +209,7 @@ def run_steps():
         assert p.set_rows["model_other"][1].winfo_ismapped()
         p.save_settings()
         assert p.in_settings and "model name" in p.set_message.get()
-        p.set_vars["model_other"].set("Opus 5.5")
+        p.set_vars["model_other"].set("Opus 5")
         p.set_vars["effort"].set("high")
         shot("5b-settings-other-model")
         p.set_vars["backend"].set("api")
@@ -222,8 +231,9 @@ def run_steps():
         saved = recast.load_config()
         assert not p.in_settings and saved["hotkey_deep"] == "ctrl+alt+r"
         assert saved["voice_model"] == "fast" and saved["hotkey_voice"] == "ctrl+alt+d", saved
-        assert saved["model"] == "claude-opus-5-5" and saved["effort"] == "high", saved
-        assert [w.cget("text") for w in p.model_track.winfo_children()][-1] == "claude-opus-5-5"
+        assert saved["model"] == "claude-opus-5" and saved["effort"] == "high", saved
+        assert [w.cget("text") for w in p.model_track.winfo_children()] == \
+            ["Sonnet", "Opus 5.5", "Opus 5.6", "claude-opus-5"]
         root.update()
         shot("7-custom-model")
         root.event_generate("<Escape>")

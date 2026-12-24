@@ -50,7 +50,7 @@ API usage is billed to a Claude Console account, separately from a claude.ai pla
 | **Ctrl+Alt+D** | Speak instead of typing (see "Voice input" below) |
 | **Enter** | Replace the original with the rewrite. Works while it is still writing: it inserts when done |
 | **Tab** | Switch between Restate and Reframe |
-| **Haiku / Sonnet / Opus** | Bottom right of the popup: click to change the model. It rewrites again with the new one and remembers your choice |
+| **Sonnet / Opus 5.5 / Opus 5.6** | Bottom right of the popup: click to change the model. It rewrites again with the new one and remembers your choice, so the same draft can be tried on each |
 | **Ctrl+E** or **What changed?** | Short notes on the phrasing choices, and anything the request leaves open |
 | **Ctrl+R** | Try again |
 | **Ctrl+H** | History: your rewrites from the last 24 hours (see "History" below) |
@@ -168,7 +168,7 @@ The gear in the popup covers the account, the model and how hard it thinks, wher
 
 Everything else is in `%APPDATA%\Recast\config.json` (gear, then **Open settings folder**). Restart Recast after editing it by hand.
 
-- `model`: `opus` (default, the best at restructuring), `sonnet` or `haiku` (quickest). These always mean the latest of each. Under the gear, **Other** takes any name Claude Code accepts, such as `fable` or `claude-opus-5-5`; typing `Opus 5.5` works too.
+- `model`: `claude-opus-5-6` (Opus 5.6, the default), `claude-opus-5-5` (Opus 5.5) or `sonnet` (always the latest Sonnet; quicker). Opus 5.6 needs Claude Code 2.1.354 or later (`claude update`), and on an Enterprise plan the organization has to allow it. Under the gear, **Other** takes any other name Claude Code accepts, such as `opus` (always the latest Opus), `haiku` or `fable`; typing `Opus 5` works too. A copy that was set to Haiku before version 16 keeps using it until you pick another model.
 - `effort`: `low`, `medium` (default) or `high`. Lower is faster.
 - `history_hours`: how long rewrites stay in the history. `24` by default, `0` keeps none.
 - `hotkey_voice`: the voice hotkey, `ctrl+alt+d` by default. `voice_model`: `accurate` or `fast`.
